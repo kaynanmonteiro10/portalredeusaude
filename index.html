@@ -33,7 +33,7 @@
 <link rel="stylesheet" href="notas.css?v=20261113n1">
 <link rel="stylesheet" href="recibos.css?v=20261113r3">
 <link rel="stylesheet" href="retornos.css?v=20261111a">
-<link rel="stylesheet" href="vendas.css?v=20261111v1">
+<link rel="stylesheet" href="vendas.css?v=20261201b">
 <link rel="stylesheet" href="vidas.css?v=20261113v5">
 <link rel="stylesheet" href="cct-act.css?v=20261130a">
 <link rel="stylesheet" href="movimentacoes.css?v=20261117a">
@@ -1505,31 +1505,47 @@
     </div>
 
     <div id="vendasScreen" class="screen hidden">
-      <section class="commissions-hero vendas-hero">
-        <div><p class="eyebrow">S4E · PRÉVIA ADMINISTRATIVA</p><h2>Acompanhamento de Vendas</h2><p class="panel-help">Vendas e cancelamentos oficiais por equipe, com vínculos confirmados a Contratos e Comissões. Consulta externa somente de leitura.</p></div>
+      <section class="vendas-hero">
+        <div class="vendas-hero-copy">
+          <p class="eyebrow">S4E · PAINEL DE VENDAS</p>
+          <h2>Acompanhamento de Vendas</h2>
+          <p>Vendas e cancelamentos oficiais por equipe, vendedor e empresa, com vínculos confirmados a Contratos e Comissões. Filtre, analise, cruze os indicadores e exporte — tudo em modo somente leitura.</p>
+        </div>
+        <div class="vendas-hero-aside">
+          <div class="vendas-hero-stamp">
+            <span>Última consulta</span>
+            <strong id="vendasChecked2">Aguardando</strong>
+            <small id="vendasCheckedNote">Aguardando a primeira consulta</small>
+          </div>
+          <div class="vendas-hero-actions">
+            <button id="vendasExportCsv" class="button button-secondary" type="button">Exportar CSV</button>
+            <button id="vendasExportXlsx" class="button button-primary" type="button">Exportar Excel</button>
+          </div>
+        </div>
       </section>
+
       <section class="vendas-panel">
+        <div class="vendas-panel-head">
+          <h3>Período da consulta</h3>
+          <p class="vendas-help">Consulta externa do S4E de até 31 dias, sem datas futuras. Os dados ficam salvos para reutilização.</p>
+        </div>
         <form id="vendasPeriodForm" class="vendas-toolbar">
           <label>De<input id="vendasStart" type="date" required></label>
           <label>Até<input id="vendasEnd" type="date" required></label>
           <button id="vendasConsult" type="submit" class="button button-primary">Consultar período</button>
           <button id="vendasToday" type="button" class="button button-secondary">Hoje</button>
         </form>
-        <p class="panel-help">Até 31 dias, sem datas futuras.</p>
-        <p id="vendasMonitor" role="status" aria-live="polite"></p>
+        <p id="vendasMonitor" class="vendas-monitor" role="status" aria-live="polite"></p>
         <progress id="vendasProgress" class="hidden" aria-label="Progresso da consulta"></progress>
         <p id="vendasError" class="vendas-error hidden" role="alert"></p>
       </section>
-      <section class="vendas-panel">
-        <h3 id="vendasSnapshotTitle">Dados do período</h3><p id="vendasChecked" class="panel-help"></p>
-        <div id="vendasTotals" class="vendas-kpis"></div>
-        <p class="panel-help">Totais e equipes oficiais do período completo; filtros abaixo afetam apenas os registros. Contratos e vidas são indicadores distintos.</p>
-        <div class="vendas-table-wrap"><table class="history-table vendas-table"><thead><tr><th>Equipe</th><th>Vidas</th><th>Contratos</th><th>Valor de vendas</th><th>Ticket médio</th><th>Vidas canceladas</th><th>Valor cancelado</th><th>Média cancelada</th></tr></thead><tbody id="vendasTeams"></tbody></table></div>
-        <div id="vendasBreakdowns" class="vendas-breakdowns"></div>
-      </section>
-      <section class="vendas-panel">
-        <h3>Registros e vínculos</h3>
-        <div class="vendas-toolbar vendas-filters">
+
+      <section class="vendas-filterbar" aria-label="Filtros do painel">
+        <div class="vendas-filterbar-head">
+          <strong id="vendasSnapshotTitle">Dados do período</strong>
+          <button id="vendasClearFilters" class="vendas-link-btn hidden" type="button">Limpar filtros</button>
+        </div>
+        <div class="vendas-filters">
           <label>Equipe<select id="vendasTeam"><option value="">Todas</option></select></label>
           <label>Vendedor<select id="vendasSeller"><option value="">Todos</option></select></label>
           <label>Situação<select id="vendasStatus"><option value="">Todas</option></select></label>
@@ -1537,9 +1553,47 @@
           <label>Vínculos<select id="vendasLinked"><option value="">Todos</option><option value="yes">Vinculados</option><option value="no">Sem vínculo</option></select></label>
           <label class="vendas-search">Buscar<input id="vendasSearch" type="search" placeholder="Cliente, empresa, lote ou comissão"></label>
         </div>
-        <p id="vendasCompanyNote" class="panel-help hidden"></p><button id="vendasClearCompany" class="button button-secondary hidden" type="button">Ver todas as empresas</button>
-        <p class="vendas-notice">A comissão exibida é a informação do S4E; não comprova pagamento. Cálculos previstos permanecem na tela Comissões.</p>
-        <p id="vendasRowCount" class="panel-help"></p>
+        <p id="vendasCompanyNote" class="vendas-company-note hidden"></p>
+        <button id="vendasClearCompany" class="vendas-chip hidden" type="button">Ver todas as empresas</button>
+        <p id="vendasRowCount" class="vendas-help vendas-rowcount"></p>
+      </section>
+
+      <section class="vendas-kpis" id="vendasTotals" aria-live="polite"></section>
+
+      <section class="vendas-charts" aria-label="Gráficos do período">
+        <article class="vendas-chart-card vendas-chart-wide">
+          <header><h4>Vendas por dia</h4><span class="vendas-chart-hint">Valor de vendas (área) e cancelamentos (linha)</span></header>
+          <div id="vendasTrend" class="vendas-chart-body"></div>
+        </article>
+        <article class="vendas-chart-card">
+          <header><h4>Valor por equipe</h4><span class="vendas-chart-hint">Clique para filtrar pela equipe</span></header>
+          <div id="vendasTeamChart" class="vendas-chart-body"></div>
+        </article>
+        <article class="vendas-chart-card">
+          <header><h4>Vendas x cancelamentos</h4><span class="vendas-chart-hint">Proporção por valor</span></header>
+          <div id="vendasMixChart" class="vendas-chart-body"></div>
+        </article>
+        <article class="vendas-chart-card">
+          <header><h4>Top empresas</h4><span class="vendas-chart-hint">Maiores valores no recorte</span></header>
+          <div id="vendasCompanyChart" class="vendas-chart-body"></div>
+        </article>
+      </section>
+
+      <section class="vendas-panel">
+        <div class="vendas-panel-head">
+          <h3>Desempenho por equipe (S4E)</h3>
+          <p class="vendas-help">Totais oficiais do período completo. Contratos e vidas são indicadores distintos dos registros detalhados.</p>
+        </div>
+        <div id="vendasOfficial" class="vendas-official"></div>
+        <div class="vendas-table-wrap"><table class="history-table vendas-table"><thead><tr><th>Equipe</th><th>Vidas</th><th>Contratos</th><th>Valor de vendas</th><th>Ticket médio</th><th>Vidas canceladas</th><th>Valor cancelado</th><th>Média cancelada</th></tr></thead><tbody id="vendasTeams"></tbody></table></div>
+        <div id="vendasBreakdowns" class="vendas-breakdowns"></div>
+      </section>
+
+      <section class="vendas-panel">
+        <div class="vendas-panel-head">
+          <h3>Registros e vínculos</h3>
+          <p class="vendas-notice">A comissão exibida é a informação do S4E; não comprova pagamento. Cálculos previstos permanecem na tela Comissões.</p>
+        </div>
         <div class="vendas-table-wrap"><table class="history-table vendas-table"><thead><tr><th>Tipo / situação</th><th>Cliente / empresa</th><th>Equipe / vendedor</th><th>Registro / lote</th><th>Valor S4E</th><th>Comissão S4E (texto)</th><th>Contrato vinculado</th><th>Detalhes</th></tr></thead><tbody id="vendasRows"></tbody></table></div>
         <p id="vendasEmpty" class="empty-state"></p>
       </section>
@@ -4376,7 +4430,7 @@
 <script defer src="contract-notifications.js?v=20261112c1"></script>
 <script defer src="commission-notifications.js?v=20261113a2"></script>
 <script defer src="app.js?v=20261119a"></script>
-<script defer src="vendas.js?v=20261111v1"></script>
+<script defer src="vendas.js?v=20261201b"></script>
 <script defer src="vidas.js?v=20261113v5"></script>
 <script defer src="cct-act.js?v=20261130a"></script>
 <script defer src="email-center.js?v=20261111e1"></script>

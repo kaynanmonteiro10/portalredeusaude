@@ -1,9 +1,181 @@
-.vendas-panel{min-width:0;background:var(--surface,#fff);border:1px solid var(--border,#dfe7eb);border-radius:18px;padding:24px;margin-bottom:18px;color:var(--text,#263445)}
-.vendas-panel h3{margin:0 0 16px}.vendas-hero{align-items:flex-start}.vendas-hero .panel-help{max-width:76ch}
-.vendas-toolbar{display:flex;align-items:flex-end;flex-wrap:wrap;gap:12px}.vendas-toolbar label,.vendas-dialog label{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:600;min-width:140px}.vendas-toolbar input,.vendas-toolbar select,.vendas-dialog input,.vendas-dialog select{width:100%;min-height:40px;border:1px solid var(--border,#d5dfe7);border-radius:9px;padding:8px 11px;background:var(--surface,#fff);color:inherit;font:inherit}.vendas-search{flex:1;min-width:230px!important}.vendas-filters{margin-bottom:14px}.vendas-filters label{flex:1;max-width:100%;min-width:145px}
-.vendas-kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin:18px 0}.vendas-kpis article{padding:18px 14px;border:1px solid var(--border,#dce5ed);border-radius:12px;background:var(--surface-alt,#f5f8fc);display:flex;flex-direction:column;gap:8px;min-width:0}.vendas-kpis span{font-size:12px;font-weight:600}.vendas-kpis strong{font-size:23px;color:#31549b;overflow-wrap:anywhere}.vendas-kpis small{font-size:11px;color:var(--muted,#64748b)}
-.vendas-table-wrap{max-width:100%;overflow:auto;overscroll-behavior-x:contain;border:1px solid var(--border,#dfe7eb);border-radius:10px}.vendas-table{width:100%;min-width:1060px}.vendas-table th{white-space:nowrap}.vendas-table td{vertical-align:top;max-width:290px;overflow-wrap:anywhere}.vendas-table td button{background:var(--surface-alt,#eef3fa);color:#31549b;border:1px solid var(--border,#d5dfeb);border-radius:7px;padding:6px 9px;font:inherit;font-size:12px;cursor:pointer;margin-top:7px}.vendas-actions{display:flex;flex-wrap:wrap;gap:5px}.vendas-table details{min-width:140px}.vendas-table summary,.vendas-breakdowns summary{cursor:pointer;font-weight:600}.vendas-table dl{min-width:210px;margin:12px 0;font-size:12px}.vendas-table dt{font-weight:600;margin-top:9px}.vendas-table dd{margin:3px 0;overflow-wrap:anywhere}
-.vendas-tag{display:inline-block;border-radius:6px;padding:3px 7px;font-size:11px;font-weight:600;background:#e8f4ef;color:#176b4b;white-space:nowrap;margin-bottom:4px}.vendas-cancelled{background:#fff0ec;color:#a43c2d}.vendas-notice{padding:12px 14px;border-radius:10px;background:#eef3fb;color:#315079;font-size:13px;line-height:1.6;overflow-wrap:anywhere}.vendas-error{color:#b33432;font-size:13px;white-space:pre-wrap;overflow-wrap:anywhere}#vendasMonitor{font-size:13px;line-height:1.6;overflow-wrap:anywhere}#vendasProgress{width:min(100%,440px);height:9px;accent-color:#31549b}
-.vendas-breakdowns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:16px}.vendas-breakdowns details{min-width:0;border:1px solid var(--border,#dfe7eb);border-radius:10px;padding:12px}.vendas-breakdowns .vendas-table-wrap{margin-top:12px}.vendas-breakdowns table{min-width:440px;width:100%}.vendas-dialog{width:min(650px,calc(100vw - 32px));max-height:calc(100dvh - 40px);overflow:auto;background:var(--surface,#fff);color:var(--text,#263445);border:1px solid var(--border,#dfe7eb);border-radius:18px;padding:26px}.vendas-dialog::backdrop{background:#0d1a2b88}.vendas-dialog h3{margin-top:0}.vendas-dialog label{margin:14px 0}.vendas-dialog p{font-size:13px;line-height:1.6}.vendas-contract-block button{align-self:flex-start;width:fit-content;margin-top:8px;font-size:12px}
-body[data-theme="dark"] .vendas-panel,body[data-theme="dark"] .vendas-dialog{background:#17242a;color:#e5eef3;border-color:#32434c}body[data-theme="dark"] .vendas-kpis article,body[data-theme="dark"] .vendas-toolbar input,body[data-theme="dark"] .vendas-toolbar select,body[data-theme="dark"] .vendas-dialog input,body[data-theme="dark"] .vendas-dialog select{background:#203038;color:#e5eef3;border-color:#3a4b56}body[data-theme="dark"] .vendas-kpis strong{color:#b4cdff}body[data-theme="dark"] .vendas-kpis small{color:#b3c3d1}body[data-theme="dark"] .vendas-notice{background:#24364c;color:#c6d9f8}body[data-theme="dark"] .vendas-error{color:#ffaaa5}body[data-theme="dark"] .vendas-table td button{background:#253b50;color:#c3d6fa;border-color:#40566b}body[data-theme="dark"] .vendas-table-wrap,body[data-theme="dark"] .vendas-breakdowns details{border-color:#3a4b56}body[data-theme="dark"] .vendas-tag{background:#224738;color:#b0e8ce}body[data-theme="dark"] .vendas-cancelled{background:#51352f;color:#ffc4b6}
-@media(max-width:1100px){.vendas-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}}@media(max-width:700px){.vendas-panel{padding:16px}.vendas-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.vendas-kpis strong{font-size:20px}.vendas-breakdowns{grid-template-columns:1fr}.vendas-toolbar label{flex:1;min-width:120px}.vendas-toolbar .button{flex:1;min-width:140px}.vendas-dialog{padding:18px}.vendas-dialog .form-actions{flex-wrap:wrap}}
+#vendasScreen{--v-surface:#fff;--v-surface-alt:#f4f8fb;--v-border:#dfe7eb;--v-text:#263445;--v-muted:#6a7c8a;--v-teal:#0b8f87;--v-teal-dark:#06736d;--v-blue:#3d72b8;--v-red:#cf5346;--v-amber:#c88921;--v-radius:16px;padding-bottom:30px}
+
+/* ── Hero ─────────────────────────────────────────────── */
+.vendas-hero{display:flex;justify-content:space-between;align-items:stretch;gap:24px;padding:26px 30px;border-radius:20px;background:linear-gradient(120deg,#0f3d46,#0a6a62);color:#fff;margin-bottom:18px;position:relative;overflow:hidden;box-shadow:0 18px 40px #0a6a6226}
+.vendas-hero:after{content:"";position:absolute;right:-70px;top:-130px;width:300px;height:300px;border:1px solid #ffffff22;border-radius:50%;box-shadow:0 0 0 30px #ffffff08,0 0 0 64px #ffffff05;pointer-events:none}
+.vendas-hero-copy{max-width:760px;position:relative}
+.vendas-hero .eyebrow{color:#8fe0cf;letter-spacing:.16em;font-size:10px;font-weight:800;margin:0}
+.vendas-hero h2{margin:6px 0 8px;color:#fff;font-size:29px;letter-spacing:-.8px}
+.vendas-hero p{margin:0;color:#c9e5e0;font-size:13px;line-height:1.65}
+.vendas-hero-aside{display:flex;flex-direction:column;gap:14px;align-items:flex-end;justify-content:space-between;flex-shrink:0;position:relative}
+.vendas-hero-stamp{border-left:1px solid #ffffff30;padding-left:20px;display:grid;gap:3px;text-align:left}
+.vendas-hero-stamp span{font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:#a9d4cd}
+.vendas-hero-stamp strong{font-size:18px;color:#fff}
+.vendas-hero-stamp small{font-size:11px;color:#b6dad4}
+.vendas-hero-actions{display:flex;flex-wrap:wrap;gap:9px;justify-content:flex-end}
+.vendas-hero-actions .button{min-height:40px;padding:0 16px;border-radius:10px;font-size:12.5px}
+.vendas-hero-actions .button-primary{background:#fff;color:#06736d;box-shadow:0 8px 20px #003d3926}
+.vendas-hero-actions .button-primary:hover{background:#e9fbf7;color:#04564f}
+.vendas-hero-actions .button-secondary{background:#ffffff24;color:#fff;border:1px solid #ffffff4a}
+.vendas-hero-actions .button-secondary:hover{background:#ffffff33;color:#fff}
+.vendas-hero-actions .button:disabled{opacity:.5;cursor:not-allowed;transform:none}
+
+/* ── Painéis ──────────────────────────────────────────── */
+.vendas-panel{min-width:0;background:var(--v-surface);border:1px solid var(--v-border);border-radius:var(--v-radius);padding:22px;margin-bottom:16px;color:var(--v-text)}
+.vendas-panel-head{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:6px 18px;margin-bottom:14px}
+.vendas-panel-head h3{margin:0;font-size:16px}
+.vendas-help{margin:0;font-size:12px;line-height:1.6;color:var(--v-muted)}
+.vendas-rowcount{margin-top:12px;font-weight:600}
+#vendasScreen h4{margin:0;font-size:13.5px;font-family:'Space Grotesk',sans-serif;letter-spacing:-.01em}
+
+/* ── Consulta / toolbar ───────────────────────────────── */
+.vendas-toolbar{display:flex;align-items:flex-end;flex-wrap:wrap;gap:12px}
+.vendas-toolbar label,.vendas-dialog label{display:flex;flex-direction:column;gap:6px;font-size:12px;font-weight:700;min-width:150px}
+.vendas-toolbar input,.vendas-toolbar select,.vendas-dialog input,.vendas-dialog select{width:100%;min-height:42px;border:1px solid #d5dfe7;border-radius:9px;padding:8px 11px;background:var(--v-surface);color:inherit;font:inherit}
+.vendas-toolbar .button{min-height:42px;flex:0 0 auto}
+#vendasScreen button:focus-visible,#vendasScreen input:focus-visible,#vendasScreen select:focus-visible{outline:3px solid #7fd2c0;outline-offset:2px}
+.vendas-monitor{margin:14px 0 0;font-size:12.5px;line-height:1.6;color:var(--v-muted);overflow-wrap:anywhere}
+#vendasProgress{width:min(100%,440px);height:8px;margin-top:8px;accent-color:var(--v-teal)}
+.vendas-error{margin:10px 0 0;color:#b33432;font-size:13px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere}
+
+/* ── Barra de filtros (PowerBI) ───────────────────────── */
+.vendas-filterbar{position:sticky;top:8px;z-index:6;background:var(--v-surface);border:1px solid var(--v-border);border-radius:var(--v-radius);padding:16px 20px;margin-bottom:16px;box-shadow:0 10px 30px #18333d0f}
+.vendas-filterbar-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+.vendas-filterbar-head strong{font-size:13px;color:var(--v-text)}
+.vendas-link-btn{border:0;background:transparent;color:var(--v-blue);font:700 12px inherit;cursor:pointer;padding:4px 2px}
+.vendas-link-btn:hover{text-decoration:underline}
+.vendas-filters{display:flex;flex-wrap:wrap;gap:12px}
+.vendas-filters label{flex:1 1 150px;max-width:100%;min-width:140px}
+.vendas-search{flex:1 1 260px!important}
+.vendas-company-note{margin:12px 0 0;padding:10px 13px;border-radius:10px;background:#eef3fb;color:#315079;font-size:12px;line-height:1.6;overflow-wrap:anywhere}
+.vendas-chip{margin-top:12px;border:1px solid #cfe0dc;background:var(--v-surface-alt);color:var(--v-teal-dark);border-radius:999px;padding:7px 14px;font:700 12px inherit;cursor:pointer}
+.vendas-chip:hover{background:#e4f3f0}
+
+/* ── KPIs ─────────────────────────────────────────────── */
+.vendas-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin-bottom:16px}
+.vendas-kpis article{background:var(--v-surface);border:1px solid var(--v-border);border-radius:14px;padding:16px 18px;display:flex;flex-direction:column;gap:5px;min-width:0;border-top:3px solid #cbd5e1}
+.vendas-kpis .kpi-sales{border-top-color:var(--v-teal)}
+.vendas-kpis .kpi-cancel{border-top-color:var(--v-red)}
+.vendas-kpis .kpi-records{border-top-color:var(--v-blue)}
+.vendas-kpis .kpi-ticket{border-top-color:var(--v-teal-dark)}
+.vendas-kpis .kpi-rate{border-top-color:var(--v-amber)}
+.vendas-kpis span{font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.07em;color:var(--v-muted)}
+.vendas-kpis strong{font:700 26px/1.1 'Space Grotesk',sans-serif;color:#143f46;overflow-wrap:anywhere}
+.vendas-kpis small{font-size:11px;line-height:1.5;color:var(--v-muted)}
+
+/* ── Gráficos ─────────────────────────────────────────── */
+.vendas-charts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-bottom:16px}
+.vendas-chart-card{min-width:0;background:var(--v-surface);border:1px solid var(--v-border);border-radius:var(--v-radius);padding:18px 20px;display:flex;flex-direction:column;gap:12px}
+.vendas-chart-wide{grid-column:span 3}
+.vendas-chart-card header{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 12px}
+.vendas-chart-hint{font-size:11px;color:var(--v-muted)}
+.vendas-chart-body{min-width:0;overflow-x:auto;overscroll-behavior-x:contain}
+.vendas-chart-body svg{display:block;width:100%;height:auto}
+.vendas-chart-empty{margin:0;padding:26px 12px;text-align:center;color:var(--v-muted);font-size:12.5px;background:var(--v-surface-alt);border-radius:10px}
+.vendas-grid-line{stroke:#e6ecf1;stroke-width:1}
+.vendas-axis{font-size:10px;fill:#7a8b99}
+.vendas-series-sales-fill{fill:url(#vendasGrad)}
+.vendas-series-sales{fill:none;stroke:var(--v-teal);stroke-width:2.4;stroke-linejoin:round}
+.vendas-series-cancel{fill:none;stroke:var(--v-red);stroke-width:2;stroke-dasharray:5 4}
+.vendas-dot-sales{fill:#fff;stroke:var(--v-teal);stroke-width:2}
+
+.vendas-bars{display:flex;flex-direction:column;gap:9px}
+.vendas-bar-row{display:grid;grid-template-columns:minmax(90px,42%) 1fr auto;align-items:center;gap:10px;font-size:12px;border:0;background:transparent;padding:2px;border-radius:8px;text-align:left;width:100%}
+button.vendas-bar-row{cursor:pointer}
+button.vendas-bar-row:hover{background:var(--v-surface-alt)}
+button.vendas-bar-row.is-active{background:#e4f3f0}
+.vendas-bar-row>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--v-text);font-weight:600}
+.vendas-bar-track{height:10px;border-radius:999px;background:var(--v-surface-alt);overflow:hidden}
+.vendas-bar-track i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#0fb6a6,#0a6a62)}
+.vendas-bar-row>strong{font-variant-numeric:tabular-nums;color:#143f46;white-space:nowrap}
+
+.vendas-donut-wrap{display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+.vendas-donut{position:relative;flex:0 0 auto}
+.vendas-donut svg{display:block;width:150px;height:150px}
+.vendas-donut circle{fill:none;stroke-width:20;transition:stroke-width .15s}
+.vendas-donut .seg{cursor:pointer}
+.vendas-donut .seg:hover{stroke-width:24}
+.vendas-donut-center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none}
+.vendas-donut-center strong{font:700 19px 'Space Grotesk',sans-serif;color:#143f46}
+.vendas-donut-center span{font-size:10px;color:var(--v-muted);text-transform:uppercase;letter-spacing:.06em}
+.vendas-legend{display:flex;flex-direction:column;gap:9px;min-width:150px}
+.vendas-legend button{display:flex;align-items:center;gap:9px;border:0;background:transparent;padding:5px 7px;border-radius:8px;cursor:pointer;font:600 12px inherit;color:var(--v-text);text-align:left;width:100%}
+.vendas-legend button:hover{background:var(--v-surface-alt)}
+.vendas-legend button.is-active{background:#e4f3f0}
+.vendas-legend i{width:11px;height:11px;border-radius:3px;flex:0 0 auto}
+.vendas-legend strong{margin-left:auto;font-variant-numeric:tabular-nums}
+.vendas-legend small{display:block;color:var(--v-muted);font-weight:500}
+
+/* ── Resumo oficial + tabelas ─────────────────────────── */
+.vendas-official{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:16px}
+.vendas-official-chip{background:var(--v-surface-alt);border:1px solid var(--v-border);border-radius:11px;padding:11px 13px}
+.vendas-official-chip span{display:block;font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--v-muted)}
+.vendas-official-chip strong{display:block;margin-top:4px;font:700 18px 'Space Grotesk',sans-serif;color:#143f46;overflow-wrap:anywhere}
+.vendas-table-wrap{max-width:100%;overflow:auto;overscroll-behavior-x:contain;border:1px solid var(--v-border);border-radius:12px}
+.vendas-table{width:100%;min-width:1060px}
+.vendas-table th{white-space:nowrap}
+.vendas-table td{vertical-align:top;max-width:290px;overflow-wrap:anywhere}
+.vendas-table td button{background:var(--v-surface-alt);color:var(--v-blue);border:1px solid #d5dfeb;border-radius:7px;padding:6px 9px;font:inherit;font-size:12px;cursor:pointer;margin-top:7px}
+.vendas-table td button:hover{background:#e2ecf8}
+.vendas-actions{display:flex;flex-wrap:wrap;gap:5px}
+.vendas-table details{min-width:140px}
+.vendas-table summary,.vendas-breakdowns summary{cursor:pointer;font-weight:600}
+.vendas-table dl{min-width:210px;margin:12px 0;font-size:12px}
+.vendas-table dt{font-weight:600;margin-top:9px}
+.vendas-table dd{margin:3px 0;overflow-wrap:anywhere}
+.vendas-tag{display:inline-block;border-radius:6px;padding:3px 7px;font-size:11px;font-weight:700;background:#e8f4ef;color:#176b4b;white-space:nowrap;margin-bottom:4px}
+.vendas-cancelled{background:#fff0ec;color:#a43c2d}
+.vendas-notice{margin:0;padding:12px 14px;border-radius:10px;background:#eef3fb;color:#315079;font-size:12.5px;line-height:1.6;overflow-wrap:anywhere}
+
+/* ── Breakdowns ───────────────────────────────────────── */
+.vendas-breakdowns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:16px}
+.vendas-breakdowns details{min-width:0;border:1px solid var(--v-border);border-radius:12px;padding:13px 15px;background:var(--v-surface)}
+.vendas-breakdowns details[open]{background:var(--v-surface-alt)}
+.vendas-breakdowns .vendas-table-wrap{margin-top:12px}
+.vendas-breakdowns table{min-width:440px;width:100%}
+.vendas-pct{display:flex;align-items:center;gap:8px;min-width:120px}
+.vendas-pct-track{flex:1;height:7px;border-radius:999px;background:#e3ebf1;overflow:hidden}
+.vendas-pct-track i{display:block;height:100%;border-radius:999px;background:#7fc9bf}
+
+/* ── Diálogo ──────────────────────────────────────────── */
+.vendas-dialog{width:min(650px,calc(100vw - 32px));max-height:calc(100dvh - 40px);overflow:auto;background:var(--v-surface);color:var(--v-text);border:1px solid var(--v-border);border-radius:18px;padding:26px}
+.vendas-dialog::backdrop{background:#0d1a2b88}
+.vendas-dialog h3{margin-top:0}
+.vendas-dialog label{margin:14px 0}
+.vendas-dialog p{font-size:13px;line-height:1.6}
+.vendas-contract-block button{align-self:flex-start;width:fit-content;margin-top:8px;font-size:12px}
+
+/* ── Tema escuro ──────────────────────────────────────── */
+body[data-theme="dark"] #vendasScreen{--v-surface:#17242a;--v-surface-alt:#203038;--v-border:#32434c;--v-text:#e5eef3;--v-muted:#a9bccb}
+body[data-theme="dark"] .vendas-kpis strong,body[data-theme="dark"] .vendas-bar-row>strong,body[data-theme="dark"] .vendas-donut-center strong,body[data-theme="dark"] .vendas-official-chip strong{color:#eaf3f8}
+body[data-theme="dark"] .vendas-company-note{background:#24364c;color:#c6d9f8}
+body[data-theme="dark"] .vendas-error{color:#ffaaa5}
+body[data-theme="dark"] .vendas-notice{background:#24364c;color:#c6d9f8}
+body[data-theme="dark"] .vendas-tag{background:#224738;color:#b0e8ce}
+body[data-theme="dark"] .vendas-cancelled{background:#51352f;color:#ffc4b6}
+body[data-theme="dark"] .vendas-grid-line{stroke:#2c3f4a}
+body[data-theme="dark"] .vendas-axis{fill:#8ba2b1}
+body[data-theme="dark"] .vendas-pct-track{background:#2b3d47}
+body[data-theme="dark"] .vendas-donut circle{stroke-opacity:.95}
+body[data-theme="dark"] .vendas-official-chip{background:#1e2f37}
+body[data-theme="dark"] button.vendas-bar-row:hover,body[data-theme="dark"] .vendas-legend button:hover{background:#203038}
+body[data-theme="dark"] button.vendas-bar-row.is-active,body[data-theme="dark"] .vendas-legend button.is-active{background:#274a46}
+
+/* ── Responsivo ───────────────────────────────────────── */
+@media(max-width:1100px){.vendas-charts{grid-template-columns:repeat(2,minmax(0,1fr))}.vendas-chart-wide{grid-column:span 2}}
+@media(max-width:760px){
+  .vendas-hero{flex-direction:column;align-items:flex-start;padding:22px}
+  .vendas-hero-aside{align-items:flex-start;width:100%}
+  .vendas-hero-stamp{border-left:0;border-top:1px solid #ffffff30;padding:12px 0 0;width:100%}
+  .vendas-hero-actions{width:100%}
+  .vendas-hero-actions .button{flex:1}
+  .vendas-charts{grid-template-columns:1fr}
+  .vendas-chart-wide{grid-column:span 1}
+  .vendas-breakdowns{grid-template-columns:1fr}
+  .vendas-panel{padding:16px}
+  .vendas-filterbar{padding:14px 16px}
+  .vendas-filters label{flex:1 1 130px;min-width:120px}
+  .vendas-toolbar .button{flex:1;min-width:140px}
+  .vendas-dialog{padding:18px}
+  .vendas-dialog .form-actions{flex-wrap:wrap}
+}
