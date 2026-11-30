@@ -43,6 +43,7 @@ import vidas
 import s4e_notas
 import task_sync
 import recibos_pdf
+import cct_act
 import relatorio_semanal
 import ponto
 
@@ -137,6 +138,7 @@ BUILTIN_SCREENS = (
     ("boardScreen",      "Quadro de Planilhas", DEFAULT_SECTOR_NAME,   "Processamento de planilhas do sistema Python."),
     ("weeklyScreen",     "Relatório Semanal",   DEFAULT_SECTOR_NAME,   "Cadastros da semana para envio à gerência."),
     ("sindicatosScreen", "Sindicatos",           DEFAULT_SECTOR_NAME,   "Consulta de CCT e ACT da Rede Saúde."),
+    ("cctActScreen",     "CCTs & ACTs",          DEFAULT_SECTOR_NAME,   "CCTs e ACTs assinadas, centros de custo, grupos, vendas e movimentação de vidas do S4E."),
     ("contractsScreen",  "Contratos",            DEFAULT_SECTOR_NAME,   "Empresas e vidas importadas por planilha, com histórico de importações."),
     ("vendasScreen",     "Acompanhamento de Vendas", DEFAULT_SECTOR_NAME, "Consulta administrativa de vendas do S4E e vínculos confirmados com contratos."),
     ("vidasScreen",      "Movimentação de Vidas", DEFAULT_SECTOR_NAME, "Vidas que entraram e saíram no período, por centro de custo e grupo, com comparativo da carteira."),
@@ -770,6 +772,36 @@ def connection():
         )"""
     )
     db.execute("CREATE INDEX IF NOT EXISTS automation_runs_started ON automation_runs(routine, started_at)")
+    db.execute(
+        """CREATE TABLE IF NOT EXISTS agent_settings (
+            agent_key TEXT PRIMARY KEY,
+            enabled INTEGER NOT NULL DEFAULT 0,
+            recipient_mode TEXT NOT NULL DEFAULT 'all_apuracao',
+            recipient_ids_json TEXT NOT NULL DEFAULT '[]',
+            updated_at TEXT NOT NULL DEFAULT '',
+            updated_by TEXT NOT NULL DEFAULT ''
+        )"""
+    )
+    db.execute(
+        """CREATE TABLE IF NOT EXISTS agent_notifications (
+            id TEXT PRIMARY KEY,
+            user_id TEXT NOT NULL,
+            agent_key TEXT NOT NULL,
+            run_id TEXT NOT NULL,
+            title TEXT NOT NULL,
+            body TEXT NOT NULL DEFAULT '',
+            payload_json TEXT NOT NULL DEFAULT '{}',
+            created_at TEXT NOT NULL,
+            seen_at TEXT,
+            UNIQUE(agent_key, run_id, user_id)
+        )"""
+    )
+    db.execute(
+        "CREATE INDEX IF NOT EXISTS agent_notifications_user ON agent_notifications(user_id, agent_key, created_at DESC)"
+    )
+    db.execute(
+        "INSERT OR IGNORE INTO agent_settings(agent_key) VALUES ('apuracao_auto')"
+    )
     db.execute(
         """CREATE TABLE IF NOT EXISTS apuracao_runs (
             id TEXT PRIMARY KEY,
@@ -6910,6 +6942,177 @@ def require_apuracao(db, handler):
     return user
 
 
+APURACAO_AGENT_KEY = "apuracao_auto"
+
+
+def apuracao_agent_config(db):
+    row = db.execute(
+        "SELECT * FROM agent_settings WHERE agent_key = ?", (APURACAO_AGENT_KEY,),
+    ).fetchone()
+    if not row:
+        return {
+            "enabled": False, "recipientMode": "all_apuracao", "recipientIds": [],
+            "updatedAt": "", "updatedBy": "",
+        }
+    try:
+        recipient_ids = json.loads(row["recipient_ids_json"] or "[]")
+    except (TypeError, ValueError):
+        recipient_ids = []
+    if not isinstance(recipient_ids, list):
+        recipient_ids = []
+    return {
+        "enabled": bool(row["enabled"]),
+        "recipientMode": row["recipient_mode"] if row["recipient_mode"] in {"all_apuracao", "custom"} else "all_apuracao",
+        "recipientIds": list(dict.fromkeys(str(item) for item in recipient_ids if isinstance(item, str) and item.strip())),
+        "updatedAt": row["updated_at"], "updatedBy": row["updated_by"],
+    }
+
+
+def apuracao_agent_people(db):
+    return [
+        {
+            "id": row["id"], "displayName": row["display_name"],
+            "username": row["username"], "role": row["role"],
+            "management": bool(row["management"]),
+        }
+        for row in db.execute(
+            """SELECT u.id, u.display_name, u.username, u.role, u.management
+               FROM users u
+               WHERE COALESCE(u.active, 1) = 1 AND (
+                   u.role = 'admin' OR u.management = 1 OR EXISTS (
+                       SELECT 1 FROM user_screens us
+                       WHERE us.user_id = u.id AND us.screen_id = 'apuracaoScreen'
+                   )
+               )
+               ORDER BY u.display_name COLLATE NOCASE, u.username"""
+        ).fetchall()
+    ]
+
+
+def apuracao_agent_recipients(db, config=None):
+    config = config or apuracao_agent_config(db)
+    people = apuracao_agent_people(db)
+    if config.get("recipientMode") == "custom":
+        selected = set(config.get("recipientIds") or [])
+        people = [person for person in people if person["id"] in selected]
+    return people
+
+
+def apuracao_file_available(value):
+    if not value:
+        return False
+    try:
+        path = Path(value).resolve()
+        path.relative_to(APURACAO_DIR.resolve())
+        return path.is_file()
+    except (ValueError, OSError, RuntimeError):
+        return False
+
+
+def apuracao_agent_payload(row):
+    try:
+        payload = json.loads(row["payload_json"] or "{}")
+    except (TypeError, ValueError):
+        payload = {}
+    if not isinstance(payload, dict):
+        payload = {}
+    is_test = bool(payload.get("test"))
+    return {
+        "id": row["id"], "title": row["title"], "body": row["body"],
+        "createdAt": row["created_at"], "seen": bool(row["seen_at"]), "test": is_test,
+        "runId": "" if is_test else str(payload.get("runId") or row["run_id"]),
+        "competencia": str(payload.get("competencia") or ""),
+        "available": bool(not is_test and row["run_status"] == "done" and apuracao_file_available(row["file_path"])),
+    }
+
+
+def apuracao_agent_notifications(db, user_id):
+    rows = db.execute(
+        """SELECT n.*, r.status AS run_status, r.file_path
+           FROM agent_notifications n
+           LEFT JOIN apuracao_runs r ON r.id = n.run_id
+           WHERE n.user_id = ? AND n.agent_key = ?
+           ORDER BY n.created_at DESC, n.id DESC LIMIT 40""",
+        (user_id, APURACAO_AGENT_KEY),
+    ).fetchall()
+    return [apuracao_agent_payload(row) for row in rows]
+
+
+def apuracao_agent_audit(db, run_id, status, message):
+    stamp = now_iso()
+    db.execute(
+        """INSERT INTO automation_runs(id, routine, slot, reference_id, status, started_at, finished_at, message)
+           VALUES (?, 'apuracao_agent', ?, ?, ?, ?, ?, ?)
+           ON CONFLICT(routine, slot) DO UPDATE SET reference_id = excluded.reference_id,
+               status = excluded.status, finished_at = excluded.finished_at, message = excluded.message""",
+        (uuid.uuid4().hex, run_id, run_id, status, stamp, stamp, str(message or "")[:500]),
+    )
+
+
+def apuracao_agent_deliver(db, run_id):
+    run = db.execute(
+        "SELECT * FROM apuracao_runs WHERE id = ? AND mode = 'auto' AND status = 'done' AND file_path != ''",
+        (run_id,),
+    ).fetchone()
+    if not run:
+        return {"delivered": 0, "reason": "run_unavailable"}
+    config = apuracao_agent_config(db)
+    if not config["enabled"]:
+        return {"delivered": 0, "reason": "disabled"}
+    if not apuracao_file_available(run["file_path"]):
+        return {"delivered": 0, "reason": "file_unavailable"}
+    recipients = apuracao_agent_recipients(db, config)
+    if not recipients:
+        return {"delivered": 0, "reason": "no_recipients"}
+    title = f"Apuração automática pronta · {run['competencia_label']}"
+    body = f"{run['pagas']} de {run['total_empresas']} empresas com pagamento registrado. A planilha está disponível no portal."
+    created_at = now_iso()
+    payload = json.dumps({"runId": run_id, "competencia": run["competencia_label"]}, ensure_ascii=False)
+    with db:
+        cursor = db.executemany(
+            """INSERT INTO agent_notifications(id, user_id, agent_key, run_id, title, body, payload_json, created_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+               ON CONFLICT(agent_key, run_id, user_id) DO NOTHING""",
+            [
+                (str(uuid.uuid4()), person["id"], APURACAO_AGENT_KEY, run_id, title, body, payload, created_at)
+                for person in recipients
+            ],
+        )
+        apuracao_agent_audit(db, run_id, "done", f"{cursor.rowcount} entrega(s) interna(s) registrada(s).")
+    return {"delivered": cursor.rowcount, "reason": "done"}
+
+
+def apuracao_agent_mark_read(db, user_id, notification_ids):
+    if not isinstance(notification_ids, list) or not notification_ids:
+        return 0
+    selected = list(dict.fromkeys(
+        str(item) for item in notification_ids[:100] if isinstance(item, str) and item.strip()
+    ))
+    if not selected:
+        return 0
+    placeholders = ",".join("?" for _ in selected)
+    with db:
+        cursor = db.execute(
+            f"UPDATE agent_notifications SET seen_at = COALESCE(seen_at, ?) "
+            f"WHERE user_id = ? AND agent_key = ? AND seen_at IS NULL AND id IN ({placeholders})",
+            (now_iso(), user_id, APURACAO_AGENT_KEY, *selected),
+        )
+    return cursor.rowcount
+
+
+def apuracao_agent_send_test(db, user_id):
+    title = "Teste do Agente de Apuração"
+    body = "Esta é uma prévia interna para o administrador. Nenhuma outra pessoa recebeu este teste e nenhum envio externo foi feito."
+    with db:
+        db.execute(
+            """INSERT INTO agent_notifications(id, user_id, agent_key, run_id, title, body, payload_json, created_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+            (str(uuid.uuid4()), user_id, APURACAO_AGENT_KEY, f"test-{uuid.uuid4().hex}", title, body,
+             json.dumps({"test": True}, ensure_ascii=False), now_iso()),
+        )
+    return {"delivered": 1, "userId": user_id}
+
+
 def _apuracao_norm(value):
     text = unicodedata.normalize("NFD", str(value or ""))
     text = "".join(char for char in text if unicodedata.category(char) != "Mn")
@@ -7253,6 +7456,17 @@ def _apuracao_worker(run_id, competencia_label, user_name):
                 Path(stale_file).unlink()
             except OSError:
                 pass
+        try:
+            with connection() as db:
+                apuracao_agent_deliver(db, run_id)
+        except Exception as exc:
+            try:
+                with connection() as db:
+                    apuracao_agent_audit(db, run_id, "error", str(exc))
+                    db.commit()
+            except Exception:
+                pass
+            print(f"Falha ao entregar a apuração {run_id} no portal: {exc}", flush=True)
 
         _apuracao_job_update(
             phase="fim", percent=100, running=False,
@@ -9284,6 +9498,22 @@ class PortalHandler(BaseHTTPRequestHandler):
         path = urlparse(self.path).path
         if deny_if_locked(self, path):
             return
+        if path == "/api/cct-act":
+            query = parse_qs(urlparse(self.path).query)
+            month_filter = (query.get("month") or [""])[0].strip()
+            with connection() as db:
+                user = require_user(db, self)
+                if not user:
+                    return
+                self.send_json(cct_act.overview(db, month_filter=month_filter))
+            return
+        if path == "/api/cct-act/status":
+            with connection() as db:
+                user = require_user(db, self)
+                if not user:
+                    return
+            self.send_json(cct_act.status())
+            return
         if path == "/api/agent/suggestions":
             with connection() as db:
                 user = require_admin(db, self)
@@ -9987,6 +10217,30 @@ class PortalHandler(BaseHTTPRequestHandler):
                 "sends": [cobranca_send_payload(row) for row in sends],
                 "graph": cobranca_graph_public(graph),
                 "email": cobranca_smtp_public(smtp),
+            })
+            return
+        if path == "/api/apuracao/agent/config":
+            with connection() as db:
+                user = require_admin(db, self)
+                if not user:
+                    return
+                config = apuracao_agent_config(db)
+                people = apuracao_agent_people(db)
+                recipients = apuracao_agent_recipients(db, config)
+            self.send_json({
+                "config": config, "people": people, "recipients": recipients,
+                "schedule": {"hours": list(APURACAO_AUTO_HOURS), "windowMinutes": APURACAO_AUTO_WINDOW_MINUTES},
+            })
+            return
+        if path == "/api/apuracao/agent/notifications":
+            with connection() as db:
+                user = require_apuracao(db, self)
+                if not user:
+                    return
+                notifications = apuracao_agent_notifications(db, user["id"])
+            self.send_json({
+                "notifications": notifications,
+                "unread": sum(not not item["seen"] for item in notifications),
             })
             return
         if path == "/api/apuracao":
@@ -12045,6 +12299,19 @@ render();fromHash();
         path = urlparse(self.path).path
         if deny_if_locked(self, path):
             return
+        if path == "/api/cct-act/sync":
+            with connection() as db:
+                user = require_user(db, self)
+                if not user:
+                    return
+            try:
+                payload = read_json(self)
+            except (ValueError, json.JSONDecodeError):
+                payload = {}
+            full_history = bool(payload.get("fullHistory"))
+            started = cct_act.start_sync_async(connection, full_history=full_history)
+            self.send_json({"started": started, "sync": cct_act.status()})
+            return
         if path == "/api/admin/restore-database":
             with connection() as db:
                 if not require_admin(db, self):
@@ -13057,6 +13324,80 @@ render();fromHash();
                     db.execute("INSERT INTO rateio_rules(id, grupo, grupo_empresa, empresa, recebedor, metodo, valor, ativo, vigencia_inicio, vigencia_fim, encargos, encargos_recebedor, nivel, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", (str(uuid.uuid4()), group, group_company, company, receiver, method, value, active, vigencia_inicio, vigencia_fim, encargos, encargos_receiver, nivel, stamp, stamp))
                 db.commit()
             self.send_json({"ok": True})
+            return
+        if path == "/api/apuracao/agent/config":
+            with connection() as db:
+                user = require_admin(db, self)
+                if not user:
+                    return
+                try:
+                    payload = read_json(self)
+                    if not isinstance(payload, dict):
+                        raise ValueError("Objeto JSON esperado")
+                except ValueError:
+                    self.send_json({"error": "Envie os dados em JSON."}, 400)
+                    return
+                enabled = payload.get("enabled")
+                mode = str(payload.get("recipientMode") or "all_apuracao").strip()
+                recipient_ids = payload.get("recipientIds")
+                if not isinstance(enabled, bool):
+                    self.send_json({"error": "Informe se o agente deve ficar ativo."}, 400)
+                    return
+                if mode not in {"all_apuracao", "custom"}:
+                    self.send_json({"error": "Escolha uma forma válida de definir os destinatários."}, 400)
+                    return
+                if not isinstance(recipient_ids, list):
+                    recipient_ids = []
+                selected_ids = list(dict.fromkeys(
+                    item for item in recipient_ids[:500] if isinstance(item, str) and item.strip()
+                ))
+                people = apuracao_agent_people(db)
+                eligible_ids = {person["id"] for person in people}
+                ignored = sum(item not in eligible_ids for item in selected_ids)
+                selected_ids = [item for item in selected_ids if item in eligible_ids]
+                if mode == "custom" and enabled and not selected_ids:
+                    self.send_json({"error": "Escolha ao menos uma pessoa com acesso à Apuração."}, 400)
+                    return
+                config = {
+                    "enabled": enabled, "recipientMode": mode, "recipientIds": selected_ids,
+                    "updatedAt": now_iso(), "updatedBy": user["display_name"],
+                }
+                db.execute(
+                    """UPDATE agent_settings SET enabled = ?, recipient_mode = ?, recipient_ids_json = ?,
+                       updated_at = ?, updated_by = ? WHERE agent_key = ?""",
+                    (int(enabled), mode, json.dumps(selected_ids, ensure_ascii=False),
+                     config["updatedAt"], config["updatedBy"], APURACAO_AGENT_KEY),
+                )
+                db.commit()
+                recipients = apuracao_agent_recipients(db, config)
+            self.send_json({"ok": True, "config": config, "recipients": recipients, "ignored": ignored})
+            return
+        if path == "/api/apuracao/agent/notifications/read":
+            try:
+                payload = read_json(self)
+                if not isinstance(payload, dict):
+                    raise ValueError("Objeto JSON esperado")
+            except ValueError:
+                self.send_json({"error": "Envie os dados em JSON."}, 400)
+                return
+            with connection() as db:
+                user = require_apuracao(db, self)
+                if not user:
+                    return
+                updated = apuracao_agent_mark_read(db, user["id"], payload.get("ids"))
+                notifications = apuracao_agent_notifications(db, user["id"])
+            self.send_json({
+                "ok": True, "updated": updated, "notifications": notifications,
+                "unread": sum(not item["seen"] for item in notifications),
+            })
+            return
+        if path == "/api/apuracao/agent/test":
+            with connection() as db:
+                user = require_admin(db, self)
+                if not user:
+                    return
+                result = apuracao_agent_send_test(db, user["id"])
+            self.send_json({"ok": True, **result})
             return
         if path == "/api/apuracao/run":
             try:
@@ -14240,6 +14581,19 @@ render();fromHash();
         except (ValueError, json.JSONDecodeError):
             self.send_json({"error": "JSON inválido"}, 400)
             return
+        if path.startswith("/api/cct-act/"):
+            item_id = unquote(path[len("/api/cct-act/"):]).strip("/")
+            with connection() as db:
+                user = require_user(db, self)
+                if not user:
+                    return
+                try:
+                    cct_act.update_item(db, item_id, payload)
+                except ValueError as exc:
+                    self.send_json({"error": str(exc)}, 404)
+                    return
+            self.send_json({"ok": True})
+            return
         if path.startswith("/api/ponto/pessoas/"):
             employee_id = unquote(path[len("/api/ponto/pessoas/"):]).strip("/")
             with connection() as db:
@@ -15286,6 +15640,7 @@ if __name__ == "__main__":
     threading.Thread(target=sabi_schedule_worker, name="agendador-sabi", daemon=True).start()
     retornos.activate()
     threading.Thread(target=retornos.scheduler, name="monitor-retornos", daemon=True).start()
+    threading.Thread(target=cct_act.scheduler, args=(connection,), name="monitor-cct-act", daemon=True).start()
     ip = ip_local()
     print("=" * 50, flush=True)
     print(f"Neste computador:      http://127.0.0.1:5500", flush=True)

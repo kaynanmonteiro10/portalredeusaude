@@ -4,7 +4,7 @@
   const api = (path, options) => window.PortalAccess.api(path, options);
   const number = new Intl.NumberFormat('pt-BR');
   const months = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
-  const state = { active: false, timer: null, sequence: 0, data: null, starting: false, loading: false, exporting: false, mapa: [], details: [], selectedGroup: '', downloadUrl: '' };
+  const state = { active: false, timer: null, sequence: 0, data: null, starting: false, loading: false, exporting: false, mapa: [], details: [], selectedGroup: '', downloadUrl: '', notifications: [], unread: 0, agentPeople: [], agentBusy: false };
   const stamp = value => value ? new Date(value).toLocaleString('pt-BR', { timeZone: 'America/Fortaleza', dateStyle: 'short', timeStyle: 'short' }) : '—';
   const label = () => byId('apMonth').value && byId('apYear').value ? `${byId('apMonth').value}/${byId('apYear').value}` : '';
   const visible = () => state.active && window.PortalAccess?.Access.user && !document.body.classList.contains('locked');
@@ -53,6 +53,7 @@
     byId('apDownload').disabled = state.exporting || !state.data?.run?.hasFile;
     byId('apReportDownload').disabled = state.exporting || !state.data?.run;
     byId('apMapOpen').hidden = !state.data?.canManage;
+    byId('apAgentOpen').hidden = !state.data?.canManage;
   }
 
   function invoice(item) {
@@ -165,6 +166,73 @@
     controls();
   }
 
+  function renderInbox() {
+    const items = state.notifications || [];
+    byId('apInboxCount').textContent = state.unread ? `${state.unread} nova(s)` : `${items.length} recebida(s)`;
+    byId('apInboxRead').hidden = !state.unread;
+    byId('apInboxRead').disabled = state.loading;
+    byId('apInboxEmpty').hidden = Boolean(items.length);
+    byId('apInboxEmpty').textContent = 'Nenhum resultado recebido ainda. Quando o agente estiver ativo, as apurações automáticas concluídas aparecerão aqui.';
+    byId('apInboxList').innerHTML = items.map(item => `<article class="ap-inbox-item${item.seen ? '' : ' is-unread'}" data-notification="${esc(item.id)}">
+      <div class="ap-inbox-item-head"><strong>${esc(item.title)}</strong><span>${esc(stamp(item.createdAt))}</span></div>
+      <p>${esc(item.body)}</p>
+      ${item.test ? '<small class="ap-inbox-test">Prévia interna · somente você recebeu</small>' : ''}
+      ${!item.available && !item.test ? '<small>Esta execução não está mais disponível no histórico.</small>' : ''}
+      <div class="ap-inbox-actions">
+        ${item.competencia ? `<button type="button" class="ap-link" data-ap-notification-open="${esc(item.id)}">Abrir competência</button>` : ''}
+        ${item.available && item.runId ? `<button type="button" class="ap-link" data-ap-notification-download="${esc(item.id)}">Baixar planilha</button>` : ''}
+        ${!item.seen ? `<button type="button" class="ap-link" data-ap-notification-read="${esc(item.id)}">Marcar como lido</button>` : ''}
+      </div>
+    </article>`).join('');
+  }
+
+  async function loadInbox() {
+    if (!visible()) return;
+    try {
+      const data = await api('/api/apuracao/agent/notifications');
+      if (!visible()) return;
+      state.notifications = data.notifications || [];
+      state.unread = data.unread || 0;
+      renderInbox();
+    } catch {
+      if (visible()) byId('apInboxEmpty').textContent = 'Não foi possível carregar os resultados agora. Eles continuam salvos no portal.';
+    }
+  }
+
+  async function readNotifications(ids) {
+    const selected = Array.isArray(ids) ? ids : (ids ? [ids] : []);
+    if (!selected.length) return;
+    const previous = state.notifications;
+    state.notifications = previous.map(item => selected.includes(item.id) ? { ...item, seen: true } : item);
+    state.unread = previous.filter(item => !item.seen && !selected.includes(item.id)).length;
+    renderInbox();
+    try {
+      const data = await api('/api/apuracao/agent/notifications/read', { method: 'POST', body: JSON.stringify({ ids: selected }) });
+      state.notifications = data.notifications || [];
+      state.unread = data.unread || 0;
+      renderInbox();
+    } catch (error) {
+      state.notifications = previous;
+      state.unread = previous.filter(item => !item.seen).length;
+      renderInbox();
+      message(error.message, true);
+    }
+  }
+
+  function openNotification(id) {
+    const item = state.notifications.find(row => row.id === id);
+    if (!item?.competencia) return;
+    const [month, year] = item.competencia.split('/');
+    if (!months.includes(month) || !year) return message('A competência deste resultado está indisponível.', true);
+    byId('apMonth').value = month;
+    byId('apYear').value = year;
+    byId('apWeek').value = '';
+    state.selectedGroup = '';
+    byId('apHistory').hidden = true;
+    readNotifications([id]);
+    load();
+  }
+
   function schedule() {
     clearTimeout(state.timer);
     if (visible()) state.timer = setTimeout(() => load(), state.data?.job?.running ? 2200 : 30000);
@@ -192,6 +260,8 @@
       state.data = data;
       state.details = details;
       render();
+      renderInbox();
+      await loadInbox();
       message();
       const job = data.job || {};
       if (job.error && job.competencia === data.competencia) message(`A última tentativa falhou: ${job.error}. Os últimos dados concluídos foram preservados.`, true);
@@ -381,6 +451,81 @@
     }
   }
 
+  function renderAgentPeople() {
+    const custom = byId('apAgentMode').value === 'custom';
+    const selected = custom ? [...byId('apAgentPeople').querySelectorAll('input:checked')].map(input => input.value) : state.agentPeople.map(person => person.id);
+    byId('apAgentPeopleWrap').hidden = !custom;
+    byId('apAgentPeople').innerHTML = state.agentPeople.map(person => `<label class="ap-agent-person"><input type="checkbox" value="${esc(person.id)}" ${selected.includes(person.id) ? 'checked' : ''}><span><strong>${esc(person.displayName)}</strong><small>${esc(person.username)}${person.role === 'admin' ? ' · administrador' : person.management ? ' · gerência' : ''}</small></span></label>`).join('');
+    const names = state.agentPeople.filter(person => selected.includes(person.id)).map(person => person.displayName);
+    byId('apAgentPreview').textContent = names.length
+      ? `${names.length} pessoa(s): ${names.join(', ')}.`
+      : 'Nenhuma pessoa selecionada. A entrega automática não poderá ser ativada.';
+    byId('apAgentSave').disabled = state.agentBusy || (byId('apAgentEnabled').checked && custom && !selected.length);
+    byId('apAgentTest').disabled = state.agentBusy;
+  }
+
+  async function openAgent() {
+    if (!state.data?.canManage || state.agentBusy) return;
+    state.agentBusy = true;
+    byId('apAgentMessage').textContent = 'Carregando configuração…';
+    byId('apAgentDialog').showModal();
+    try {
+      const data = await api('/api/apuracao/agent/config');
+      state.agentPeople = data.people || [];
+      byId('apAgentEnabled').checked = Boolean(data.config.enabled);
+      byId('apAgentMode').value = data.config.recipientMode;
+      byId('apAgentPeople').innerHTML = state.agentPeople.map(person => `<label class="ap-agent-person"><input type="checkbox" value="${esc(person.id)}" ${(data.config.recipientIds || []).includes(person.id) ? 'checked' : ''}><span><strong>${esc(person.displayName)}</strong><small>${esc(person.username)}${person.role === 'admin' ? ' · administrador' : person.management ? ' · gerência' : ''}</small></span></label>`).join('');
+      byId('apAgentMessage').textContent = data.config.updatedAt ? `Última alteração: ${stamp(data.config.updatedAt)} · ${data.config.updatedBy || 'Administrador'}` : 'Configuração inicial: desativada.';
+      renderAgentPeople();
+    } catch (error) {
+      byId('apAgentMessage').textContent = error.message;
+    } finally {
+      state.agentBusy = false;
+      renderAgentPeople();
+    }
+  }
+
+  async function saveAgent(event) {
+    event.preventDefault();
+    if (state.agentBusy) return;
+    state.agentBusy = true;
+    renderAgentPeople();
+    byId('apAgentMessage').textContent = 'Salvando…';
+    const custom = byId('apAgentMode').value === 'custom';
+    const recipientIds = custom ? [...byId('apAgentPeople').querySelectorAll('input:checked')].map(input => input.value) : [];
+    try {
+      const data = await api('/api/apuracao/agent/config', {
+        method: 'POST',
+        body: JSON.stringify({ enabled: byId('apAgentEnabled').checked, recipientMode: byId('apAgentMode').value, recipientIds }),
+      });
+      byId('apAgentMessage').textContent = `${data.config.enabled ? 'Agente ativado' : 'Agente desativado'}. ${data.recipients.length} pessoa(s) receberão as próximas apurações automáticas.${data.ignored ? ` ${data.ignored} seleção(ões) sem acesso foram ignoradas.` : ''}`;
+    } catch (error) {
+      byId('apAgentMessage').textContent = error.message;
+    } finally {
+      state.agentBusy = false;
+      renderAgentPeople();
+    }
+  }
+
+  async function testAgent() {
+    if (state.agentBusy || !state.data?.canManage) return;
+    state.agentBusy = true;
+    renderAgentPeople();
+    byId('apAgentTest').disabled = true;
+    byId('apAgentMessage').textContent = 'Enviando a prévia para a sua conta…';
+    try {
+      await api('/api/apuracao/agent/test', { method: 'POST', body: '{}' });
+      byId('apAgentMessage').textContent = 'Teste entregue somente para você. Confira “Resultados recebidos” na tela de Apuração.';
+      await loadInbox();
+    } catch (error) {
+      byId('apAgentMessage').textContent = error.message;
+    } finally {
+      state.agentBusy = false;
+      byId('apAgentTest').disabled = false;
+      renderAgentPeople();
+    }
+  }
+
   async function fullscreen() {
     try {
       if (document.fullscreenElement) await document.exitFullscreen();
@@ -400,6 +545,7 @@
     state.sequence += 1;
     clearTimeout(state.timer);
     byId('apMapDialog')?.close();
+    byId('apAgentDialog')?.close();
   }
 
   const today = new Date();
@@ -462,6 +608,25 @@
   byId('apMapClose').addEventListener('click', () => byId('apMapDialog').close());
   byId('apMapForm').addEventListener('submit', saveMap);
   byId('apMapRows').addEventListener('click', mapAction);
+  byId('apInboxList').addEventListener('click', event => {
+    const open = event.target.closest('[data-ap-notification-open]');
+    const downloadButton = event.target.closest('[data-ap-notification-download]');
+    const read = event.target.closest('[data-ap-notification-read]');
+    if (open) openNotification(open.dataset.apNotificationOpen);
+    if (downloadButton) {
+      readNotifications([downloadButton.dataset.apNotificationDownload]);
+      download(downloadButton.dataset.apNotificationDownload);
+    }
+    if (read) readNotifications([read.dataset.apNotificationRead]);
+  });
+  byId('apInboxRead').addEventListener('click', () => readNotifications(state.notifications.filter(item => !item.seen).map(item => item.id)));
+  byId('apAgentOpen').addEventListener('click', openAgent);
+  byId('apAgentClose').addEventListener('click', () => byId('apAgentDialog').close());
+  byId('apAgentForm').addEventListener('submit', saveAgent);
+  byId('apAgentTest').addEventListener('click', testAgent);
+  byId('apAgentMode').addEventListener('change', renderAgentPeople);
+  byId('apAgentEnabled').addEventListener('change', renderAgentPeople);
+  byId('apAgentPeople').addEventListener('change', renderAgentPeople);
   window.enterApuracaoScreen = enter;
   window.leaveApuracaoScreen = leave;
 })();

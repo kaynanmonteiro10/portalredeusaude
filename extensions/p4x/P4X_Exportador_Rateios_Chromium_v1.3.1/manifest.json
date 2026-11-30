@@ -1,0 +1,56 @@
+{
+  "manifest_version": 3,
+  "name": "P4X - Exportar Rateios",
+  "version": "1.3.1",
+  "description": "Exporta todos os rateios do filtro do P4X e envia direto para a tela Financeiro do portal, sem baixar arquivo.",
+  "minimum_chrome_version": "102",
+  "permissions": ["tabs", "storage", "activeTab"],
+  "host_permissions": [
+    "https://portal.p4x.com.br/*",
+    "https://api.p4x.com.br/*",
+    "http://192.168.1.28:5500/*",
+    "http://192.168.1.28:5443/*",
+    "https://192.168.1.28:5443/*",
+    "http://192.168.1.11/*",
+    "https://192.168.1.11/*",
+    "http://127.0.0.1/*",
+    "https://127.0.0.1/*",
+    "http://localhost/*",
+    "https://localhost/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_title": "Exportar rateios P4X",
+    "default_popup": "popup.html"
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://portal.p4x.com.br/*"],
+      "js": ["content.js"],
+      "run_at": "document_start"
+    },
+    {
+      "matches": [
+        "http://192.168.1.28:5500/*",
+        "http://192.168.1.28:5443/*",
+        "https://192.168.1.28:5443/*",
+        "http://192.168.1.11/*",
+        "https://192.168.1.11/*",
+        "http://127.0.0.1/*",
+        "https://127.0.0.1/*",
+        "http://localhost/*",
+        "https://localhost/*"
+      ],
+      "js": ["portal-bridge.js"],
+      "run_at": "document_start"
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": ["page-bridge.js", "exporter.js"],
+      "matches": ["https://portal.p4x.com.br/*"]
+    }
+  ]
+}

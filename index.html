@@ -27,7 +27,7 @@
 <link rel="stylesheet" href="admin.css?v=20261118p">
 <link rel="stylesheet" href="finance.css?v=20261106e">
 <link rel="stylesheet" href="cobranca.css?v=20261110r">
-<link rel="stylesheet" href="apuracao.css?v=20261111search">
+<link rel="stylesheet" href="apuracao.css?v=20261127agent">
 <link rel="stylesheet" href="rateios-faturamento.css?v=20261119c">
   <link rel="stylesheet" href="odontoart.css?v=20261119c">
 <link rel="stylesheet" href="notas.css?v=20261113n1">
@@ -35,6 +35,7 @@
 <link rel="stylesheet" href="retornos.css?v=20261111a">
 <link rel="stylesheet" href="vendas.css?v=20261111v1">
 <link rel="stylesheet" href="vidas.css?v=20261113v5">
+<link rel="stylesheet" href="cct-act.css?v=20261130a">
 <link rel="stylesheet" href="movimentacoes.css?v=20261117a">
 <link rel="stylesheet" href="email-center.css?v=20261111e1">
 <link rel="stylesheet" href="adesoes-conferencia.css?v=20261118p">
@@ -365,6 +366,7 @@
           <button class="nav-button hidden" data-screen="cobrancaScreen" data-optional="true" title="Cobranças"><span class="nav-icon" aria-hidden="true">◎</span><span class="nav-text">Cobranças</span></button>
           <button class="nav-button hidden" data-screen="recibosScreen" title="Recibos"><span class="nav-icon" aria-hidden="true">▧</span><span class="nav-text">Recibos</span></button>
           <button class="nav-button hidden" data-screen="sindicatosScreen" title="Sindicatos"><span class="nav-icon" aria-hidden="true">◈</span><span class="nav-text">Sindicatos</span></button>
+          <button class="nav-button hidden" data-screen="cctActScreen" title="CCTs & ACTs"><span class="nav-icon" aria-hidden="true">⚖</span><span class="nav-text">CCTs &amp; ACTs</span></button>
         </div>
         <div class="nav-group hidden" role="group" aria-labelledby="navFinanceTitle">
           <span class="nav-label" id="navFinanceTitle">Apuração e rateio</span>
@@ -956,6 +958,158 @@
         ></iframe>
       </section>
     </div>
+
+    <div id="cctActScreen" class="screen hidden">
+      <div class="cct-shell">
+        <section class="cct-hero">
+          <div>
+            <p class="eyebrow">INTEGRAÇÃO S4E · CONTRATOS SINDICAIS</p>
+            <h2>CCTs &amp; ACTs Assinadas</h2>
+            <p class="panel-help" id="cctLastSync">Automação ativa (a cada 2h) · Centros de custo, grupos, responsáveis, vendas e movimentação de vidas.</p>
+          </div>
+          <div class="cct-hero-actions">
+            <button type="button" class="button button-primary" id="cctSyncBtn">Sincronizar com S4E</button>
+            <button type="button" class="button button-secondary" id="cctExportBtn">Exportar CSV</button>
+          </div>
+        </section>
+
+        <div id="cctSyncBar" class="cct-sync-bar hidden" role="status" aria-live="polite">
+          <span id="cctSyncMsg">Sincronizando com o S4E...</span>
+          <div class="cct-sync-progress"><i id="cctSyncPct" style="width:10%"></i></div>
+        </div>
+
+        <section class="cct-kpis" id="cctKpis"></section>
+
+        <section class="cct-panel">
+          <div class="cct-panel-head">
+            <div>
+              <p class="eyebrow">EVOLUÇÃO MENSAL</p>
+              <h3>Vidas que entraram, saíram e vendas por mês</h3>
+            </div>
+          </div>
+          <div class="cct-monthly-grid" id="cctMonthlyGrid"></div>
+        </section>
+
+        <section class="cct-filters">
+          <label class="cct-search-wrap">Buscar CCT, ACT, Centro de Custo, Grupo, Responsável ou Quem Assinou
+            <input type="search" id="cctSearch" placeholder="Ex: SINDIMOTOS, SINTEG, João...">
+          </label>
+          <label>Tipo
+            <select id="cctTipoFilter">
+              <option value="all">Todos</option>
+              <option value="CCT">CCT</option>
+              <option value="ACT">ACT</option>
+              <option value="CCT/ACT">CCT/ACT</option>
+              <option value="Outro">Outro</option>
+            </select>
+          </label>
+          <label>Situação
+            <select id="cctStatusFilter">
+              <option value="all">Todas</option>
+              <option value="assinada">Assinadas</option>
+              <option value="pendente">Pendentes</option>
+              <option value="sem_vidas">Sem vidas (0 vidas)</option>
+            </select>
+          </label>
+          <label>Mês de referência
+            <input type="month" id="cctMonthFilter">
+          </label>
+        </section>
+
+        <section class="cct-panel">
+          <div class="cct-panel-head">
+            <div>
+              <p class="eyebrow">CENTROS DE CUSTO &amp; GRUPOS</p>
+              <h3>Relação completa de CCTs e ACTs</h3>
+            </div>
+            <span class="panel-help" id="cctCountNote"></span>
+          </div>
+          <div class="cct-table-wrap">
+            <table class="cct-table">
+              <thead>
+                <tr>
+                  <th>CCT / ACT</th>
+                  <th>Centro de Custo</th>
+                  <th>Grupos do Centro de Custo</th>
+                  <th>Responsável &amp; Assinatura</th>
+                  <th>Vidas Ativas</th>
+                  <th>Entradas / Saídas</th>
+                  <th>Vendas</th>
+                  <th>Ações</th>
+                </tr>
+              </thead>
+              <tbody id="cctTableBody"></tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <dialog id="cctEditDialog" class="cct-dialog">
+      <form id="cctEditForm" class="cct-dialog-inner" method="dialog">
+        <h3>Editar CCT / ACT</h3>
+        <input type="hidden" id="cctEditId">
+        <div class="cct-form-grid">
+          <label>Nome
+            <input type="text" id="cctEditNome" required>
+          </label>
+          <label>Tipo
+            <select id="cctEditTipo">
+              <option value="CCT">CCT</option>
+              <option value="ACT">ACT</option>
+              <option value="CCT/ACT">CCT/ACT</option>
+              <option value="Outro">Outro</option>
+            </select>
+          </label>
+          <label>Responsável
+            <input type="text" id="cctEditResponsavel" placeholder="Quem cuida desta CCT/ACT">
+          </label>
+          <label>Quem assinou
+            <input type="text" id="cctEditAssinadoPor" placeholder="Nome de quem assinou">
+          </label>
+          <label>Data da assinatura
+            <input type="date" id="cctEditDataAssinatura">
+          </label>
+          <label style="flex-direction:row;align-items:center;gap:8px;padding-top:18px">
+            <input type="checkbox" id="cctEditAssinada" style="width:17px;height:17px"> Assinada
+          </label>
+        </div>
+        <label>Observações
+          <textarea id="cctEditObs" rows="2" placeholder="Observações adicionais..."></textarea>
+        </label>
+        <div class="cct-dialog-actions">
+          <button type="button" class="button button-ghost" id="cctEditCancel">Cancelar</button>
+          <button type="submit" class="button button-primary">Salvar</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="cctDetailDialog" class="cct-dialog">
+      <div class="cct-dialog-inner">
+        <div>
+          <h3 id="cctDetailTitle">Evolução Mensal</h3>
+          <p class="panel-help" id="cctDetailSub"></p>
+        </div>
+        <div class="cct-table-wrap">
+          <table class="cct-table">
+            <thead>
+              <tr>
+                <th>Mês</th>
+                <th>Entraram</th>
+                <th>Saíram</th>
+                <th>Saldo</th>
+                <th>Vendas</th>
+                <th>Valor Vendas</th>
+              </tr>
+            </thead>
+            <tbody id="cctDetailBody"></tbody>
+          </table>
+        </div>
+        <div class="cct-dialog-actions">
+          <button type="button" class="button button-primary" id="cctDetailClose">Fechar</button>
+        </div>
+      </div>
+    </dialog>
 
     <div id="contractsScreen" class="screen hidden">
       <section class="contracts-hero">
@@ -1850,7 +2004,7 @@
     <div id="apuracaoScreen" class="screen hidden">
       <header class="ap-header">
         <div><p class="ap-eyebrow">FATURAMENTO · CONSULTA</p><h2>Apuração de empresas</h2><p>O quadro do mês, sempre à mão. Empresas totais e pagamentos por grupo, direto do S4E.</p></div>
-        <div class="ap-header-aside"><span>Apuração automática</span><strong>A cada 30 min · seg a sex · 7h–19h</strong><small>Horário de Brasília · servidor ligado</small></div>
+        <div class="ap-header-aside"><span>Apuração automática</span><strong>8h, 12h e 16h · seg a sex</strong><small>Horário de Brasília · servidor ligado</small></div>
       </header>
       <div class="ap-toolbar">
         <div class="ap-toolbar-block ap-period-block">
@@ -1887,11 +2041,18 @@
           <div class="ap-more-menu" id="apMoreMenu" hidden>
             <button type="button" class="button button-secondary" id="apHistoryOpen">Histórico semanal</button>
             <button type="button" class="button button-secondary" id="apMapOpen" hidden>Organizar grupos</button>
+            <button type="button" class="button button-secondary" id="apAgentOpen" hidden>Agente de Apuração</button>
             <button type="button" class="button button-secondary" id="apFullscreen">Modo telão</button>
           </div>
         </div>
       </div>
       <p class="ap-message" id="apMessage" role="status" hidden></p>
+      <section class="ap-inbox" aria-labelledby="apInboxTitle">
+        <header><div><span class="ap-eyebrow">AGENTE DE APURAÇÃO</span><h3 id="apInboxTitle">Resultados recebidos <span id="apInboxCount">0</span></h3></div><button type="button" class="ap-link" id="apInboxRead" hidden>Marcar como lidos</button></header>
+        <p class="ap-inbox-help">Quando uma apuração automática termina, o resultado aparece aqui. Nenhuma mensagem é enviada para fora do portal.</p>
+        <div class="ap-inbox-list" id="apInboxList"></div>
+        <p class="ap-empty" id="apInboxEmpty">Nenhum resultado recebido ainda.</p>
+      </section>
       <div class="ap-job" id="apJob" hidden><div><strong id="apJobText" role="status">Consultando o S4E…</strong><span id="apJobPeriod"></span><span id="apJobDetail"></span><span id="apJobTime"></span></div><progress id="apJobProgress" max="100" value="0" aria-label="Etapas concluídas da apuração"></progress></div>
       <section class="ap-summary" aria-label="Resumo da competência">
         <article><span>Total de empresas</span><strong id="apTotal">—</strong><small>Na competência selecionada</small></article>
@@ -1913,6 +2074,18 @@
       </section>
       <section class="ap-history" id="apHistory" hidden><header><h3>Histórico da competência</h3><button class="ap-link" id="apHistoryClose" type="button">Fechar</button></header><p class="ap-note">Planilhas organizadas por semana, preservando cada execução.</p><div id="apHistoryRows"></div></section>
       <footer class="ap-footer"><span>Somente consulta. Nenhuma cobrança é enviada e nenhum dado do S4E é alterado.<br>CNPJs distintos por grupo. Empresas em vários grupos contam uma vez no total geral.</span><span>Sem grupo no S4E → Ceará · Novos grupos → novas abas<br>Pagamento = crédito registrado, não necessariamente quitação integral.</span></footer>
+      <dialog class="ap-dialog ap-agent-dialog" id="apAgentDialog" aria-labelledby="apAgentTitle">
+        <header><div><span class="ap-eyebrow">AUTOMAÇÃO INTERNA</span><h2 id="apAgentTitle">Agente de Apuração</h2></div><button class="ap-link" id="apAgentClose" type="button">Fechar</button></header>
+        <p>O agente acompanha as apurações automáticas de segunda a sexta, às 8h, 12h e 16h (horário de Brasília). Quando o S4E é lido e a planilha fica pronta, ele entrega o resultado dentro do portal. Não faz cobranças, alterações no S4E ou envios externos.</p>
+        <form id="apAgentForm">
+          <label class="ap-agent-toggle"><input type="checkbox" id="apAgentEnabled"><span><strong>Ativar entrega automática</strong><small>Começa desativado. Ative somente depois de conferir a prévia.</small></span></label>
+          <label class="ap-agent-field">Quem recebe<select id="apAgentMode"><option value="all_apuracao">Todos com acesso à Apuração</option><option value="custom">Pessoas selecionadas</option></select></label>
+          <fieldset id="apAgentPeopleWrap" hidden><legend>Pessoas com acesso à Apuração</legend><div class="ap-agent-people" id="apAgentPeople"></div></fieldset>
+          <div class="ap-agent-preview"><strong>Prévia da entrega</strong><span id="apAgentPreview"></span><small>As permissões são conferidas novamente no momento de cada entrega.</small></div>
+          <div class="ap-agent-actions"><button type="submit" class="button button-primary" id="apAgentSave">Salvar configuração</button><button type="button" class="button button-secondary" id="apAgentTest">Enviar teste só para mim</button></div>
+        </form>
+        <p id="apAgentMessage" role="status"></p>
+      </dialog>
       <dialog class="ap-dialog" id="apMapDialog" aria-labelledby="apMapTitle">
         <header><h2 id="apMapTitle">Organizar grupos</h2><button class="ap-link" id="apMapClose" type="button">Fechar</button></header>
         <p>Vincule o nome do grupo no S4E ao grupo-mãe do telão e da planilha. O tipo de pagamento é opcional. Alterações valem para a próxima apuração e não modificam o histórico.</p>
@@ -4205,11 +4378,12 @@
 <script defer src="app.js?v=20261119a"></script>
 <script defer src="vendas.js?v=20261111v1"></script>
 <script defer src="vidas.js?v=20261113v5"></script>
+<script defer src="cct-act.js?v=20261130a"></script>
 <script defer src="email-center.js?v=20261111e1"></script>
 <script defer src="movimentacoes.js?v=20261117a"></script>
 <script defer src="finance.js?v=20261106i"></script>
 <script defer src="cobranca.js?v=20261110r"></script>
-<script defer src="apuracao.js?v=20261111audit"></script>
+<script defer src="apuracao.js?v=20261127agent"></script>
 <script defer src="rateios-faturamento.js?v=20261119c"></script>
 <script defer src="odontoart.js?v=20261119c"></script>
 <script defer src="notas.js?v=20261113n1"></script>

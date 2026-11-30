@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Exportar rateios</title>
+  <style>
+    body { width: 290px; margin: 0; padding: 18px; font: 14px Arial, sans-serif; color: #202124; }
+    h2 { font-size: 17px; margin: 0 0 8px; }
+    p { line-height: 1.45; color: #555; }
+    button { width: 100%; border: 0; border-radius: 6px; padding: 12px; background: #176b45; color: white; font-weight: 700; cursor: pointer; }
+    button:disabled { opacity: .55; cursor: wait; }
+    #status { margin-top: 12px; font-size: 12px; line-height: 1.4; }
+  </style>
+</head>
+<body>
+  <h2>Exportar rateios recebidos</h2>
+  <p>No P4X, abra <strong>Extratos → Rateios recebidos</strong>, aplique o filtro e clique em <strong>Pesquisar</strong>. Para enviar direto ao portal, use <strong>Importar do P4X</strong> na tela Financeiro. O botão abaixo é o modo alternativo: baixa o Excel do filtro inteiro.</p>
+  <button id="exportar">Baixar Excel do filtro</button>
+  <div id="status" role="status">Pronto para exportar.</div>
+  <script src="popup.js"></script>
+</body>
+</html>

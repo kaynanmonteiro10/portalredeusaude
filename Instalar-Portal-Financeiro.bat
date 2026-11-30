@@ -1,8 +1,8 @@
 @echo off
 setlocal EnableExtensions
 title Portal Financeiro - preparar este computador
-set "URL=https://192.168.1.11:5443/"
-set "BASE=http://192.168.1.11:5500"
+set "URL=https://192.168.1.28:5443/"
+set "BASE=http://192.168.1.28:5500"
 set "ZIPNAME=P4X_Exportador_Rateios_Chromium_v1.3.1.zip"
 set "DEST=%LOCALAPPDATA%\PortalRedeSaude\Extensoes\P4X"
 set "ZIP=%TEMP%\p4x-rateios.zip"

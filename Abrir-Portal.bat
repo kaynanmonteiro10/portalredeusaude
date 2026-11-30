@@ -6,7 +6,7 @@ if errorlevel 1 (
   start "Portal do Setor" /min "%~dp0iniciar_portal.bat"
   ping -n 5 127.0.0.1 >nul
 )
-set "URL=https://192.168.1.11:5443/"
+set "URL=https://192.168.1.28:5443/"
 set "EDGE=%ProgramFiles(x86)%\Microsoft\Edge\Application\msedge.exe"
 if not exist "%EDGE%" set "EDGE=%ProgramFiles%\Microsoft\Edge\Application\msedge.exe"
 if exist "%EDGE%" (

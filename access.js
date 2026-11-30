@@ -147,6 +147,8 @@ const PortalLoading = (() => {
     apuracaoScreen: ['Apuração de empresas', 'Lendo o quadro do mês no S4E…'],
     notasScreen: ['Notas fiscais', 'Conferindo notas, lotes e vínculos…'],
     recibosScreen: ['Recibos', 'Lendo recibos e pagamentos das empresas…'],
+    sindicatosScreen: ['Sindicatos', 'Carregando lista de sindicatos…'],
+    cctActScreen: ['CCTs & ACTs', 'Carregando dados de CCTs, ACTs, vidas e vendas do S4E…'],
     adesiScreen: ['Conferência de Adesões', 'Carregando dados de adesões…'],
   };
 

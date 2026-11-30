@@ -15,10 +15,10 @@ def load_auto_helpers():
     source = ast.parse(ROOT.read_text(encoding='utf-8'))
     wanted = {
         'AUTO_TZ', 'AUTO_WINDOW_START', 'AUTO_WINDOW_END',
-        'APURACAO_AUTO_INTERVAL', 'APURACAO_AUTO_BACKOFF', 'COBRANCA_AUTO_INTERVAL',
+        'APURACAO_AUTO_HOURS', 'APURACAO_AUTO_WINDOW_MINUTES', 'COBRANCA_AUTO_HOUR',
     }
     nodes = [node for node in source.body if isinstance(node, ast.FunctionDef) and node.name in {
-        '_auto_now', '_auto_window_open', '_auto_age_minutes', '_auto_due',
+        '_auto_now', '_auto_window_open', '_auto_age_minutes', '_auto_slot',
     }]
     nodes += [
         node for node in source.body
@@ -50,6 +50,8 @@ def load_cache_helpers():
 class ScheduleTests(unittest.TestCase):
     def setUp(self):
         self.auto = load_auto_helpers()
+        self.slot = lambda value: self.auto['_auto_slot'](
+            value, self.auto['APURACAO_AUTO_HOURS'], self.auto['APURACAO_AUTO_WINDOW_MINUTES'])
 
     def local(self, weekday, hour, minute=0):
         base = datetime(2026, 11, 9, hour, minute, tzinfo=self.auto['AUTO_TZ'])  # segunda-feira
@@ -64,23 +66,27 @@ class ScheduleTests(unittest.TestCase):
         self.assertFalse(open_window(self.local(5, 10, 0)))
         self.assertFalse(open_window(self.local(6, 10, 0)))
 
-    def test_due_uses_last_run_age(self):
-        due = self.auto['_auto_due']
-        now = datetime(2026, 11, 13, 12, 0, tzinfo=timezone.utc)
-        self.assertTrue(due('', 30, now))
-        self.assertFalse(due('2026-11-13T11:45:00+00:00', 30, now))
-        self.assertTrue(due('2026-11-13T11:30:00+00:00', 30, now))
-        self.assertTrue(due('2026-11-13T11:00:00+00:00', 30, now))
-        self.assertFalse(due('2026-11-13T11:15:00+00:00', 60, now))
+    def test_apuracao_uses_three_ninety_minute_slots_on_weekdays(self):
+        slot = self.slot
+        self.assertEqual(slot(self.local(0, 8, 0)).hour, 8)
+        self.assertEqual(slot(self.local(0, 9, 29)).hour, 8)
+        self.assertIsNone(slot(self.local(0, 9, 30)))
+        self.assertEqual(slot(self.local(0, 12, 0)).hour, 12)
+        self.assertEqual(slot(self.local(0, 13, 29)).hour, 12)
+        self.assertIsNone(slot(self.local(0, 13, 30)))
+        self.assertEqual(slot(self.local(0, 16, 0)).hour, 16)
+        self.assertEqual(slot(self.local(0, 17, 29)).hour, 16)
+        self.assertIsNone(slot(self.local(0, 17, 30)))
+        self.assertIsNone(slot(self.local(5, 8, 0)))
+        self.assertIsNone(slot(self.local(6, 16, 0)))
 
-    def test_broken_timestamp_is_treated_as_never_run(self):
-        due = self.auto['_auto_due']
-        self.assertTrue(due('não é data', 30, datetime(2026, 11, 13, 12, 0, tzinfo=timezone.utc)))
+    def test_broken_timestamp_has_no_age(self):
+        self.assertIsNone(self.auto['_auto_age_minutes']('não é data'))
 
-    def test_intervals_are_conservative(self):
-        self.assertEqual(self.auto['APURACAO_AUTO_INTERVAL'], 30)
-        self.assertEqual(self.auto['APURACAO_AUTO_BACKOFF'], 60)
-        self.assertEqual(self.auto['COBRANCA_AUTO_INTERVAL'], 180)
+    def test_schedule_constants_match_the_interface(self):
+        self.assertEqual(self.auto['APURACAO_AUTO_HOURS'], (8, 12, 16))
+        self.assertEqual(self.auto['APURACAO_AUTO_WINDOW_MINUTES'], 90)
+        self.assertEqual(self.auto['COBRANCA_AUTO_HOUR'], 9)
 
 
 class NfCacheTests(unittest.TestCase):
