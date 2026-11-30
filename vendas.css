@@ -92,7 +92,7 @@ body[data-theme="dark"] .vendas-mode.is-active{background:var(--v-teal)}
 button.vendas-bar-row{cursor:pointer}
 button.vendas-bar-row:hover{background:var(--v-surface-alt)}
 button.vendas-bar-row.is-active{background:#e4f3f0}
-.vendas-bar-row>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--v-text);font-weight:600}
+.vendas-bar-row>span{overflow-wrap:anywhere;color:var(--v-text);font-weight:600}
 .vendas-bar-track{height:10px;border-radius:999px;background:var(--v-surface-alt);overflow:hidden}
 .vendas-bar-track i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#0fb6a6,#0a6a62)}
 .vendas-bar-row>strong{font-variant-numeric:tabular-nums;color:#143f46;white-space:nowrap}
@@ -143,15 +143,20 @@ button.vendas-bar-row.is-active{background:#e4f3f0}
 .vendas-bi-card>header span{font-size:11px;color:var(--v-muted);white-space:nowrap}
 .vendas-bi-list{display:flex;flex-direction:column;gap:9px}
 .vendas-bi-row{display:grid;grid-template-columns:minmax(80px,34%) 1fr auto auto;align-items:center;gap:9px;font-size:12px}
-.vendas-bi-label{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--v-text);font-weight:600}
+.vendas-bi-label{overflow-wrap:anywhere;color:var(--v-text);font-weight:600}
 .vendas-bi-track{height:9px;border-radius:999px;background:var(--v-surface-alt);overflow:hidden}
 .vendas-bi-track i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#0fb6a6,#0a6a62)}
 .vendas-bi-value{font-variant-numeric:tabular-nums;color:#143f46;white-space:nowrap;font-weight:600}
 .vendas-bi-pct{font-variant-numeric:tabular-nums;color:var(--v-muted);white-space:nowrap;min-width:44px;text-align:right}
 .vendas-bi-more{margin:2px 0 0;font-size:11px;color:var(--v-muted)}
+.vendas-bi-rest{display:flex;flex-direction:column;gap:9px}
+.vendas-bi-list.is-open{max-height:360px;overflow-y:auto;padding-right:6px;overscroll-behavior:contain}
+.vendas-bi-toggle{align-self:flex-start;margin-top:2px;border:1px solid #cfe0dc;background:var(--v-surface-alt);color:#0a6a62;border-radius:9px;padding:7px 12px;font:700 12px inherit;cursor:pointer;transition:background .15s}
+.vendas-bi-toggle:hover{background:#e2f2ee}
 .vendas-bi-empty{margin:0;padding:22px 12px;text-align:center;color:var(--v-muted);font-size:12.5px;background:var(--v-surface-alt);border-radius:10px;grid-column:1/-1}
 body[data-theme="dark"] .vendas-bi-value{color:#eaf3f8}
 body[data-theme="dark"] .vendas-bi-track{background:#2b3d47}
+body[data-theme="dark"] .vendas-bi-toggle{background:#223a3c;border-color:#35565a;color:#a8e2d5}
 
 /* ── Células e ações da tabela de registros ───────────── */
 .vendas-cell-sub{display:block;margin-top:3px;color:var(--v-muted);font-size:11.5px;font-weight:500}

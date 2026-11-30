@@ -517,7 +517,7 @@
       const entries = Array.isArray(snapshot.breakdowns?.[field]) ? snapshot.breakdowns[field].slice() : [];
       entries.sort((a, b) => numeric(b.percent) - numeric(a.percent));
       const total = entries.reduce((sum, item) => sum + numeric(item.value), 0);
-      const rows = entries.slice(0, 10).map(item => {
+      const rowHtml = item => {
         const width = Math.max(0, Math.min(100, numeric(item.percent)));
         return `<div class="vendas-bi-row" title="${esc(text(item.label))} · ${esc(money(numeric(item.value)))} · ${esc(text(item.lives))} vida(s)">
           <span class="vendas-bi-label">${esc(text(item.label))}</span>
@@ -525,9 +525,17 @@
           <span class="vendas-bi-value">${esc(compact(numeric(item.value)))}</span>
           <span class="vendas-bi-pct">${esc(pct(numeric(item.percent)))}</span>
         </div>`;
-      }).join('') || '<p class="vendas-bi-empty">Sem dados.</p>';
-      const more = entries.length > 10 ? `<p class="vendas-bi-more">+${entries.length - 10} categorias · total ${esc(compact(total))}</p>` : '';
-      return `<article class="vendas-bi-card"><header><h4>${esc(label)}</h4><span>${entries.length.toLocaleString('pt-BR')} categoria(s)</span></header><div class="vendas-bi-list">${rows}</div>${more}</article>`;
+      };
+      const primeiraPagina = entries.slice(0, 10).map(rowHtml).join('');
+      const restante = entries.slice(10).map(rowHtml).join('');
+      const ocultos = restante ? `<div class="vendas-bi-rest hidden" data-bi-rest>${restante}</div>` : '';
+      const abrirLabel = `Mostrar todas as ${entries.length.toLocaleString('pt-BR')} categorias`;
+      const toggle = restante
+        ? `<button type="button" class="vendas-bi-toggle" data-bi-toggle data-open-label="Mostrar menos" data-close-label="${esc(abrirLabel)}">${esc(abrirLabel)}</button>`
+        : '';
+      const lista = (primeiraPagina || restante) ? `${primeiraPagina}${ocultos}` : '<p class="vendas-bi-empty">Sem dados.</p>';
+      const totalNota = restante ? `<p class="vendas-bi-more">10 de ${entries.length.toLocaleString('pt-BR')} exibidas · total ${esc(compact(total))}</p>` : '';
+      return `<article class="vendas-bi-card"><header><h4>${esc(label)}</h4><span>${entries.length.toLocaleString('pt-BR')} categoria(s)</span></header><div class="vendas-bi-list" data-bi-list>${lista}</div>${toggle}${totalNota}</article>`;
     }).join('');
   }
 
@@ -909,6 +917,18 @@
     const select = el('vendasKind');
     select.value = select.value === node.dataset.kind ? '' : node.dataset.kind;
     renderDynamic();
+  });
+  el('vendasBreakdowns').addEventListener('click', event => {
+    const button = event.target.closest('[data-bi-toggle]');
+    if (!button) return;
+    const card = button.closest('.vendas-bi-card');
+    const rest = card?.querySelector('[data-bi-rest]');
+    const list = card?.querySelector('[data-bi-list]');
+    if (!rest || !list) return;
+    const aberto = !rest.classList.toggle('hidden');
+    list.classList.toggle('is-open', aberto);
+    button.textContent = aberto ? button.dataset.openLabel : button.dataset.closeLabel;
+    if (!aberto) list.scrollTop = 0;
   });
   el('vendasRows').addEventListener('click', event => {
     const button = event.target.closest('button');
