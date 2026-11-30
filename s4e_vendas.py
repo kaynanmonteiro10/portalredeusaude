@@ -66,6 +66,13 @@ def table(page, table_id, expected):
     return rows[1:]
 
 
+def table_seen(page, table_id):
+    """O S4E só renderiza as tabelas de resultado quando há registros no período."""
+    parser = SalesTableParser(table_id)
+    parser.feed(page)
+    return parser.found
+
+
 def text(cell):
     return re.sub(r'\s+', ' ', cell['text']).strip()
 
@@ -104,8 +111,17 @@ def month_end(day):
     return following - timedelta(days=1)
 
 
+BREAKDOWNS = [('plan', 'GRD_ResultadoPlano', 'Plano'), ('paymentType', 'GRD_ResultadoTipoPAgamento', 'Tipo de Pagamento'),
+              ('periodStatus', 'GRD_ResumoSituacao', 'Situação no Período Informado'),
+              ('currentStatus', 'GRD_ResumoSituacaoAtual', 'Situação Atual'),
+              ('clientType', 'GRD_ResultadoTipoEmpresa', 'Tipo de Empresa'),
+              ('state', 'GRD_ResumoEstado', 'Estado'), ('city', 'GRD_ResumoCidade', 'Cidade')]
+
+
 def parse_summary(page):
     expected = ['Equipe', 'Vidas', 'Contratos', 'Valor', 'Valor Médio', 'Vidas Canceladas', 'Valor Cancelado', 'Valor Médio Cancelado']
+    if not table_seen(page, 'GRD_Resultado'):
+        return [], {key: [] for key, _table, _label in BREAKDOWNS}
     teams = []
     for cells in table(page, 'GRD_Resultado', expected):
         if len(cells) != len(expected):
@@ -128,12 +144,7 @@ def parse_summary(page):
         item.update(teamId=team_id, saleLink=sale_link, cancelledLink=cancel_link)
         teams.append(item)
     breakdowns = {}
-    definitions = [('plan', 'GRD_ResultadoPlano', 'Plano'), ('paymentType', 'GRD_ResultadoTipoPAgamento', 'Tipo de Pagamento'),
-                   ('periodStatus', 'GRD_ResumoSituacao', 'Situação no Período Informado'),
-                   ('currentStatus', 'GRD_ResumoSituacaoAtual', 'Situação Atual'),
-                   ('clientType', 'GRD_ResultadoTipoEmpresa', 'Tipo de Empresa'),
-                   ('state', 'GRD_ResumoEstado', 'Estado'), ('city', 'GRD_ResumoCidade', 'Cidade')]
-    for key, table_id, label in definitions:
+    for key, table_id, label in BREAKDOWNS:
         entries = []
         for cells in table(page, table_id, [label, 'Vidas', 'Valor', '%']):
             if len(cells) != 4:
@@ -144,6 +155,8 @@ def parse_summary(page):
 
 
 def parse_sellers(page):
+    if not table_seen(page, 'GRD_Resultado'):
+        return []
     result = []
     for cells in table(page, 'GRD_Resultado', ['Vendedor', 'Equipe', 'Contratos', 'Vidas', 'Valor']):
         if len(cells) != 5:
@@ -162,6 +175,8 @@ def parse_sellers(page):
 
 
 def parse_records(page, team, seller=None, cancelled=False):
+    if not table_seen(page, 'GRD_Resultado'):
+        return []
     expected = ['Vendedor', 'Responsavel', 'Cliente', 'Data Assinatura', 'Data Cancelamento', 'Valor', 'Plano', 'Empresa', 'Motivo', 'Telefone', 'Dentista'] if cancelled else ['Data Cadastro', 'Lote', 'Responsavel', 'Cliente', 'Situação', 'Valor', 'Empresa', 'Comissao']
     result = []
     for cells in table(page, 'GRD_Resultado', expected):

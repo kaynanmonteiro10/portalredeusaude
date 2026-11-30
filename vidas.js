@@ -9,7 +9,7 @@
   const state = {
     active: false, epoch: 0, timer: null, controller: null, busy: false,
     start: '', end: '', centro: '', grupo: '', data: null, job: null,
-    error: '', attempted: new Set(), polls: 0, expanded: new Set(), tab: 'geral',
+    error: '', attempted: new Set(), polls: 0, expanded: new Set(), tab: 'carteira', unified: 'visao',
   };
   const people = { loaded: false, busy: false, data: null, error: '', status: '', timer: null, pollTimer: null, polls: 0 };
   const today = () => {
@@ -265,7 +265,7 @@
   function renderTotals() {
     const totais = state.data?.totais;
     const apuracao = state.data?.apuracao;
-    const box = el('vidasKpis');
+    const box = el('unifiedKpis');
     if (!totais) {
       box.innerHTML = '';
       return;
@@ -480,11 +480,11 @@
       </tr>${details}`;
     }).join('');
   }
-  const TABS = ['geral', 'carteira', 'empresas', 'pessoas'];
+  const TABS = ['carteira', 'empresas'];
   const tabId = name => `vidasTab${name[0].toUpperCase()}${name.slice(1)}`;
   const paneId = name => `vidasPane${name[0].toUpperCase()}${name.slice(1)}`;
   function showTab(name) {
-    if (!TABS.includes(name)) name = 'geral';
+    if (!TABS.includes(name)) name = 'carteira';
     state.tab = name;
     TABS.forEach(tab => {
       const button = el(tabId(tab)), pane = el(paneId(tab));
@@ -494,7 +494,6 @@
       button.tabIndex = active ? 0 : -1;
       pane.classList.toggle('hidden', !active);
     });
-    if (name === 'pessoas') loadPeople();
   }
   let tabsBound = false;
   function bindTabs() {
@@ -517,6 +516,41 @@
     });
     showTab(state.tab);
   }
+  const UNIFIED = ['visao', 'movimentacao', 'pessoas', 'vendas'];
+  function showUnified(name) {
+    if (!UNIFIED.includes(name)) name = 'visao';
+    if (name === 'vendas' && !isAdmin()) name = 'visao';
+    state.unified = name;
+    document.querySelectorAll('.unified-tab').forEach(button => {
+      const active = button.dataset.unifiedTab === name;
+      button.classList.toggle('active', active);
+      button.setAttribute('aria-selected', String(active));
+    });
+    el('unifiedVisao').classList.toggle('hidden', name !== 'visao');
+    el('unifiedMov').classList.toggle('hidden', name !== 'movimentacao');
+    el('unifiedPessoas').classList.toggle('hidden', name !== 'pessoas');
+    el('vendasScreen').classList.toggle('hidden', name !== 'vendas');
+    if (name === 'pessoas') loadPeople();
+    if (name === 'vendas') window.enterVendasScreen?.();
+    else window.leaveVendasScreen?.();
+  }
+  let unifiedBound = false;
+  function bindUnified() {
+    document.querySelectorAll('.unified-tab').forEach(button => {
+      if (button.dataset.vendasOnly === 'true') button.classList.toggle('hidden', !isAdmin());
+    });
+    if (unifiedBound) { showUnified(state.unified); return; }
+    unifiedBound = true;
+    document.querySelectorAll('.unified-tab').forEach(button => {
+      button.addEventListener('click', () => {
+        const name = button.dataset.unifiedTab;
+        if (name === 'vendas' && !isAdmin()) return;
+        showUnified(name);
+      });
+    });
+    showUnified(state.unified);
+  }
+  window.showUnifiedTab = name => { if (state.active) showUnified(name); };
   async function peopleFetch(path, options = {}) {
     const response = await fetch(`${window.PORTAL_API_BASE || ''}${path}`, {
       ...options,
@@ -555,7 +589,7 @@
     clearTimeout(people.pollTimer);
     people.pollTimer = null;
     const job = people.data?.job;
-    if (!job?.running || !visible() || state.tab !== 'pessoas') return;
+    if (!job?.running || !visible() || state.unified !== 'pessoas') return;
     people.pollTimer = setTimeout(loadPeople, 2500);
   }
   async function loadPeople() {
@@ -614,7 +648,7 @@
     const empty = el('vidasPessoasEmpty');
     const data = people.data;
     el('vidasPessoasKpis').innerHTML = peopleKpis(data);
-    el('vidasTabPessoasCount').textContent = data?.totais?.pessoas ? num(data.totais.pessoas) : '';
+    const pessoasCount = el('vidasTabPessoasCount'); if (pessoasCount) pessoasCount.textContent = data?.totais?.pessoas ? num(data.totais.pessoas) : '';
     el('vidasPessoasNote').textContent = data
       ? `${num(data.filtrados)} pessoa(s) no filtro atual · exibindo ${num(data.exibidos)}${data.filtrados > data.exibidos ? ' · refine a busca para ver as demais' : ''}${data.apuracao ? ` · grupos atribuídos pela apuração ${data.apuracao}` : ''}`
       : '';
@@ -706,6 +740,31 @@
       renderPeople();
     }
   }
+  function renderDiag() {
+    const box = el('unifiedDiag');
+    if (!box) return;
+    const mov = state.data?.movimentacao;
+    const job = state.job;
+    const janelas = state.data?.janelas || [];
+    const situacao = job?.running
+      ? 'Consultando o S4E…'
+      : job?.error && job.start === state.start && job.end === state.end
+        ? `Falhou: ${job.error}`
+        : mov?.consultaId ? 'Concluída' : 'Ainda não consultada';
+    const rows = [
+      `<div class="unified-diag-row"><span>Período selecionado</span><strong>${esc(dateLabel(state.start))} a ${esc(dateLabel(state.end))}</strong></div>`,
+      `<div class="unified-diag-row"><span>Situação da consulta</span><strong>${esc(situacao)}</strong></div>`,
+      `<div class="unified-diag-row"><span>Registros lidos no período</span><strong>${num(mov?.registros || 0)}</strong></div>`,
+      `<div class="unified-diag-row"><span>Última consulta concluída</span><strong>${mov?.consultadoEm ? esc(stampLabel(mov.consultadoEm)) : '—'}</strong></div>`,
+    ];
+    if (janelas.length) {
+      const items = janelas.map(item => `<li><span>${esc(dateLabel(item.start))} a ${esc(dateLabel(item.end))}</span><small>${item.mode === 'year' ? 'ano · ' : ''}${num(item.records)} registro(s) · ${num(item.teams)} equipe(s) · ${esc(stampLabel(item.checkedAt))}</small></li>`).join('');
+      rows.push(`<div class="unified-diag-windows"><p>Janelas já lidas do S4E</p><ul>${items}</ul></div>`);
+    } else {
+      rows.push('<div class="unified-diag-note">Nenhuma janela do S4E registrada ainda. Use "Atualizar do S4E" para consultar o período.</div>');
+    }
+    box.innerHTML = rows.join('');
+  }
   function render() {
     renderMonitor();
     const mov = state.data?.movimentacao;
@@ -714,6 +773,7 @@
       ? `${num(mov.registros)} registro(s) no período · somente leitura`
       : 'A primeira consulta ao S4E começa automaticamente.';
     el('vidasTabEmpresasCount').textContent = state.data?.empresas?.length ? num(state.data.empresas.length) : '';
+    renderDiag();
     renderTotals();
     renderChart();
     renderBalance();
@@ -805,6 +865,7 @@
     state.error = '';
     state.polls = 0;
     bindTabs();
+    bindUnified();
     render();
     load(true);
   };
@@ -821,6 +882,8 @@
     state.error = '';
     state.attempted.clear();
     state.expanded.clear();
+    state.tab = 'carteira';
+    state.unified = 'visao';
     state.start = state.end = state.centro = state.grupo = '';
     clearTimeout(people.timer);
     clearTimeout(people.pollTimer);
@@ -848,6 +911,6 @@
     state.error = '';
     state.polls = 0;
     load(true);
-    if (state.tab === 'pessoas') loadPeople();
+    if (state.unified === 'pessoas') loadPeople();
   });
 })();

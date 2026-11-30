@@ -152,5 +152,44 @@ body[data-theme="dark"] .vidas-tab.active .vidas-tab-count{background:#ffffff2b;
 body[data-theme="dark"] .vidas-import-row{background:#1b2a31;border-color:#32434c}
 body[data-theme="dark"] .vidas-import-main small{color:#8fa3ad}
 
-@media(max-width:980px){.vidas-grid{grid-template-columns:1fr}.vidas-hero{flex-direction:column;align-items:flex-start}.vidas-hero-stamp{border-left:0;border-top:1px solid #ffffff30;padding:12px 0 0;width:100%}}
-@media(max-width:640px){.vidas-panel{padding:16px}.vidas-toolbar .button{flex:1;min-width:140px}.vidas-kpi strong{font-size:22px}.vidas-tabs{flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-x:contain}.vidas-tab{flex:0 0 auto;padding:9px 13px}}
+/* Tela unificada "Vendas e Vidas" (abas internas) */
+.unified-hero{background:linear-gradient(120deg,#0f3d46,#0a6a62);color:#fff;border-radius:20px;padding:26px 30px;display:flex;justify-content:space-between;align-items:center;gap:22px;margin-bottom:18px;position:relative;overflow:hidden;box-shadow:0 18px 40px #0a6a6226}
+.unified-hero:after{content:"";position:absolute;right:-70px;top:-130px;width:300px;height:300px;border:1px solid #ffffff22;border-radius:50%;box-shadow:0 0 0 30px #ffffff08,0 0 0 64px #ffffff05;pointer-events:none}
+.unified-hero-copy{max-width:760px;position:relative}
+.unified-hero .eyebrow{color:#8fe0cf;letter-spacing:.16em;font-size:10px;font-weight:800;margin:0}
+.unified-hero h2{margin:6px 0 8px;color:#fff;font-size:29px;letter-spacing:-.8px}
+.unified-hero p{margin:0;color:#c9e5e0;font-size:13px;line-height:1.65}
+.unified-hero-aside{position:relative;flex-shrink:0}
+.unified-toolbar{margin-bottom:0}
+
+.unified-tabs{display:flex;flex-wrap:wrap;gap:6px;margin:16px 0;padding:6px;background:var(--surface,#fff);border:1px solid var(--border,#dfe7eb);border-radius:14px}
+.unified-tab{appearance:none;border:0;background:transparent;color:var(--muted,#64748b);font:inherit;font-size:14px;font-weight:700;padding:11px 18px;border-radius:10px;cursor:pointer;transition:background .15s ease,color .15s ease}
+.unified-tab:hover{background:var(--surface-alt,#f0f5f7);color:#0a6a62}
+.unified-tab.active{background:linear-gradient(120deg,#0f3d46,#0a6a62);color:#fff}
+.unified-tab:focus-visible{outline:3px solid #7fd2c0;outline-offset:2px}
+.unified-pane{min-width:0}
+
+.unified-diag{display:grid;gap:2px}
+.unified-diag-row{display:flex;justify-content:space-between;gap:16px;font-size:12.5px;padding:8px 0;border-bottom:1px solid #eef2f5}
+.unified-diag-row span{color:var(--muted,#64748b)}
+.unified-diag-row strong{color:#143f46;text-align:right}
+.unified-diag-windows{margin-top:8px}
+.unified-diag-windows>p{margin:0 0 8px;font-size:12px;font-weight:700;color:#31424e}
+.unified-diag-windows ul{list-style:none;margin:0;padding:0;display:grid;gap:6px;grid-template-columns:repeat(auto-fill,minmax(240px,1fr))}
+.unified-diag-windows li{display:flex;flex-direction:column;gap:2px;border:1px solid var(--border,#e3ebef);border-radius:9px;padding:8px 10px;background:var(--surface-alt,#f7fafb);font-size:12px}
+.unified-diag-windows li small{color:var(--muted,#64748b);font-size:11px}
+.unified-diag-note{margin-top:8px;font-size:12px;color:var(--muted,#64748b)}
+
+body[data-theme="dark"] .unified-hero{box-shadow:none}
+body[data-theme="dark"] .unified-tabs{background:#17242a;border-color:#32434c}
+body[data-theme="dark"] .unified-tab{color:#a9bcc7}
+body[data-theme="dark"] .unified-tab:hover{background:#203038;color:#c9ece4}
+body[data-theme="dark"] .unified-tab.active{background:linear-gradient(120deg,#12525e,#0c7a6f);color:#fff}
+body[data-theme="dark"] .unified-diag-row{border-color:#25343c}
+body[data-theme="dark"] .unified-diag-row strong{color:#c9ece4}
+body[data-theme="dark"] .unified-diag-windows>p{color:#d4e3ea}
+body[data-theme="dark"] .unified-diag-windows li{background:#1b2a31;border-color:#32434c}
+body[data-theme="dark"] .unified-diag-windows li small{color:#8fa3ad}
+
+@media(max-width:980px){.vidas-grid{grid-template-columns:1fr}.vidas-hero{flex-direction:column;align-items:flex-start}.vidas-hero-stamp{border-left:0;border-top:1px solid #ffffff30;padding:12px 0 0;width:100%}.unified-hero{flex-direction:column;align-items:flex-start}.unified-hero-aside{width:100%}.unified-hero-aside .vendas-hero-stamp{border-left:0;border-top:1px solid #ffffff30;padding:12px 0 0;width:100%}}
+@media(max-width:640px){.vidas-panel{padding:16px}.vidas-toolbar .button{flex:1;min-width:140px}.vidas-kpi strong{font-size:22px}.vidas-tabs{flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-x:contain}.vidas-tab{flex:0 0 auto;padding:9px 13px}.unified-tabs{flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-x:contain}.unified-tab{flex:0 0 auto;padding:10px 14px}}

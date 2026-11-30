@@ -142,8 +142,7 @@ const PortalLoading = (() => {
     financeScreen: ['Rateios recebidos', 'Lendo os rateios do período…'],
     cobrancaScreen: ['Cobrança', 'Consultando os casos no S4E…'],
     retornosScreen: ['Retorno Instituição', 'Buscando erros e correções do período…'],
-    vendasScreen: ['Acompanhamento de vendas', 'Consultando vendas e cancelamentos no S4E…'],
-    vidasScreen: ['Vidas', 'Preparando a inclusão de vidas…'],
+    vidasScreen: ['Vendas e Vidas', 'Consultando vendas e movimentação no S4E…'],
     apuracaoScreen: ['Apuração de empresas', 'Lendo o quadro do mês no S4E…'],
     notasScreen: ['Notas fiscais', 'Conferindo notas, lotes e vínculos…'],
     recibosScreen: ['Recibos', 'Lendo recibos e pagamentos das empresas…'],
@@ -308,7 +307,7 @@ function canSee(screenId) {
   if (DISABLED_SCREENS.includes(screenId)) return false;
   if (screenId === 'emailCenterScreen') return false;
   if (screenId === 'sabiCenterScreen') return Access.user.role === 'admin';
-  if (screenId === 'vendasScreen') return Access.user.role === 'admin' && Access.screens.some(screen => screen.id === screenId);
+  if (screenId === 'vendasScreen') return Access.user.role === 'admin';
   if (screenId === 'movimentacoesScreen') return Access.user.role === 'admin';
   if (Access.user.role === 'admin') return true;
   const allowedScreens = Access.user.allowedScreens || Access.user.screens || SHARED_SCREENS;
@@ -335,6 +334,9 @@ function isHiddenTaskOwner(name) {
 window.isHiddenTaskOwner = isHiddenTaskOwner;
 
 function openScreen(screenId) {
+  // "Acompanhamento de Vendas" deixou de ser uma tela própria: virou a aba Vendas da tela unificada "Vendas e Vidas".
+  const openVendasTab = screenId === 'vendasScreen';
+  if (openVendasTab) screenId = 'vidasScreen';
   if (!canSee(screenId)) screenId = 'homeScreen';
   if (!canSee(screenId)) screenId = 'tasksScreen';
   PortalLoading.enterScreen(screenId);
@@ -365,10 +367,8 @@ function openScreen(screenId) {
   if (screenId === 'cobrancaScreen') window.enterCobrancaScreen?.();
   else window.leaveCobrancaScreen?.();
   if (screenId === 'retornosScreen') window.enterRetornosScreen?.();
-  if (screenId === 'vendasScreen') window.enterVendasScreen?.();
-  else window.leaveVendasScreen?.();
   if (screenId === 'vidasScreen') window.enterVidasScreen?.();
-  else window.leaveVidasScreen?.();
+  else { window.leaveVidasScreen?.(); window.leaveVendasScreen?.(); }
   if (screenId === 'movimentacoesScreen') window.enterMovimentacoesScreen?.();
   else window.leaveMovimentacoesScreen?.();
   if (screenId === 'emailCenterScreen') window.enterEmailCenterScreen?.();
@@ -390,13 +390,14 @@ function openScreen(screenId) {
   if (screenId === 'sabiCenterScreen') window.enterSabiCenterScreen?.();
   if (screenId === 'pontoScreen') window.enterPontoScreen?.();
   else window.leavePontoScreen?.();
+  if (openVendasTab) window.showUnifiedTab?.('vendas');
 }
 
 function applyAccess() {
   document.querySelectorAll('.nav-button').forEach(button => {
     let allowed;
     if (Access.offline) allowed = canSee(button.dataset.screen);
-    else if (['vendasScreen', 'emailCenterScreen', 'sabiCenterScreen'].includes(button.dataset.screen)) allowed = canSee(button.dataset.screen);
+    else if (['emailCenterScreen', 'sabiCenterScreen'].includes(button.dataset.screen)) allowed = canSee(button.dataset.screen);
     else if (button.dataset.management) allowed = isManager();
     else if (button.dataset.adminOnly) allowed = Access.user?.role === 'admin';
     else allowed = canSee(button.dataset.screen);

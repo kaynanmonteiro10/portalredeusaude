@@ -9974,6 +9974,7 @@ class PortalHandler(BaseHTTPRequestHandler):
                         (params.get("grupo") or "").strip(),
                     )
                     result["job"] = vendas.job_status()
+                    result["janelas"] = vendas.windows(db)
             self.send_json(result)
             return
         if path == "/api/semanal":

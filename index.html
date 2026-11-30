@@ -34,7 +34,7 @@
 <link rel="stylesheet" href="recibos.css?v=20261113r3">
 <link rel="stylesheet" href="retornos.css?v=20261111a">
 <link rel="stylesheet" href="vendas.css?v=20261201c">
-<link rel="stylesheet" href="vidas.css?v=20261113v5">
+<link rel="stylesheet" href="vidas.css?v=20261201a">
 <link rel="stylesheet" href="cct-act.css?v=20261130a">
 <link rel="stylesheet" href="movimentacoes.css?v=20261117a">
 <link rel="stylesheet" href="email-center.css?v=20261111e1">
@@ -376,9 +376,8 @@
         </div>
         <div class="nav-group hidden" role="group" aria-labelledby="navAgreementsTitle">
           <span class="nav-label" id="navAgreementsTitle">Vidas e contratos</span>
-          <button class="nav-button hidden" type="button" data-screen="vidasScreen" title="Movimentação de Vidas"><span class="nav-icon" aria-hidden="true">MV</span><span class="nav-text">Movimentação de Vidas</span></button>
+          <button class="nav-button hidden" type="button" data-screen="vidasScreen" title="Vendas e Vidas"><span class="nav-icon" aria-hidden="true">MV</span><span class="nav-text">Vendas e Vidas</span></button>
           <button class="nav-button hidden" type="button" data-screen="movimentacoesScreen" data-admin-only="true" title="Exclusão de Vidas"><span class="nav-icon" aria-hidden="true">EX</span><span class="nav-text">Exclusão de Vidas</span></button>
-          <button class="nav-button hidden" type="button" data-screen="vendasScreen" data-admin-only="true" title="Acompanhamento de Vendas"><span class="nav-icon" aria-hidden="true">S4E</span><span class="nav-text">Acompanhamento de Vendas</span></button>
           <button class="nav-button hidden" data-screen="contractsScreen" data-optional="true" title="Contratos"><span class="nav-icon" aria-hidden="true">❑</span><span class="nav-text">Contratos</span></button>
           <button class="nav-button hidden" data-screen="commissionsScreen" data-optional="true" title="Comissões"><span class="nav-icon" aria-hidden="true">＄</span><span class="nav-text">Comissões</span></button>
           <button class="nav-button hidden" type="button" data-screen="odontoartScreen" title="Odontoart"><span class="nav-icon" aria-hidden="true">OD</span><span class="nav-text">Odontoart</span></button>
@@ -1504,7 +1503,81 @@
       </dialog>
     </div>
 
-    <div id="vendasScreen" class="screen hidden">
+    <div id="vidasScreen" class="screen hidden">
+      <section class="unified-hero">
+        <div class="unified-hero-copy">
+          <p class="eyebrow">S4E · VENDAS E VIDAS · SOMENTE LEITURA</p>
+          <h2>Vendas e Vidas</h2>
+          <p>Vendas e cancelamentos oficiais e a movimentação de vidas do período, por equipe, vendedor, empresa, centro de custo e grupo. As leituras usam a mesma consulta ao S4E — sempre em modo somente leitura.</p>
+        </div>
+        <div class="unified-hero-aside">
+          <div class="vendas-hero-stamp">
+            <span>Última consulta ao S4E</span>
+            <strong id="vidasChecked">—</strong>
+            <small id="vidasCheckedNote">Aguardando a primeira consulta</small>
+          </div>
+        </div>
+      </section>
+
+      <section class="vidas-panel unified-toolbar">
+        <form id="vidasForm" class="vidas-toolbar">
+          <label>De<input id="vidasStart" type="date" required></label>
+          <label>Até<input id="vidasEnd" type="date" required></label>
+          <label>Centro de custo<select id="vidasCentro"><option value="">Todos os centros</option></select></label>
+          <label>Grupo<select id="vidasGrupo"><option value="">Todos os grupos</option></select></label>
+          <button id="vidasApply" class="button button-primary" type="submit">Aplicar</button>
+          <button id="vidasRefresh" class="button button-secondary" type="button">Atualizar do S4E</button>
+          <button id="vidasExport" class="button button-secondary" type="button">Baixar planilha</button>
+        </form>
+        <p class="vidas-help">Até 31 dias, sem datas futuras. A tela atualiza sozinha quando os dados do período estão com mais de 30 minutos. A planilha baixa o período e os filtros aplicados: resumo, movimentações linha a linha, empresas, centros de custo, grupos, vendedores, equipes, motivos, movimento diário e as pessoas consultadas na aba Pessoas.</p>
+        <p id="vidasMonitor" class="vidas-monitor" role="status" aria-live="polite"></p>
+        <progress id="vidasProgress" class="hidden" max="100" aria-label="Progresso da consulta de movimentação"></progress>
+        <p id="vidasError" class="vidas-error hidden" role="alert"></p>
+      </section>
+
+      <div class="unified-tabs" role="tablist" aria-label="Seções de Vendas e Vidas">
+        <button type="button" class="unified-tab active" role="tab" aria-selected="true" data-unified-tab="visao">Visão geral</button>
+        <button type="button" class="unified-tab" role="tab" aria-selected="false" data-unified-tab="movimentacao">Movimentação</button>
+        <button type="button" class="unified-tab" role="tab" aria-selected="false" data-unified-tab="pessoas">Pessoas</button>
+        <button type="button" class="unified-tab" role="tab" aria-selected="false" data-unified-tab="vendas" data-vendas-only="true">Vendas (S4E)</button>
+      </div>
+
+      <div id="unifiedVisao" class="unified-pane">
+        <div id="unifiedKpis" class="vidas-kpis"></div>
+        <section class="vidas-panel">
+          <div class="vidas-panel-head">
+            <h3>Diagnóstico da consulta</h3>
+            <p class="vidas-help">O que o portal já leu do S4E e quando. Se o período atual aparecer com zero, confira aqui quais janelas foram consultadas e use "Atualizar do S4E".</p>
+          </div>
+          <div id="unifiedDiag" class="unified-diag"></div>
+        </section>
+        <div class="vidas-grid">
+          <section class="vidas-panel">
+            <div class="vidas-panel-head"><h3>Entradas e saídas por dia</h3><p id="vidasChartNote" class="vidas-help"></p></div>
+            <div id="vidasChart" class="vidas-chart"></div>
+          </section>
+          <section class="vidas-panel">
+            <div class="vidas-panel-head"><h3>Saídas por motivo</h3><p id="vidasMotivosNote" class="vidas-help"></p></div>
+            <div id="vidasMotivos" class="vidas-rank"></div>
+          </section>
+        </div>
+        <div class="vidas-grid">
+          <section class="vidas-panel">
+            <div class="vidas-panel-head"><h3>Saldo acumulado no período</h3><p class="vidas-help">Entradas menos saídas, somadas dia a dia.</p></div>
+            <div id="vidasBalance" class="vidas-chart"></div>
+          </section>
+          <section class="vidas-panel">
+            <div class="vidas-panel-head"><h3>Quem trouxe as vidas</h3><p class="vidas-help">Vendas do período atribuídas ao vendedor no S4E.</p></div>
+            <div id="vidasRanking" class="vidas-rank"></div>
+          </section>
+        </div>
+        <section class="vidas-panel">
+          <div class="vidas-panel-head"><h3>Movimentação por equipe</h3><p class="vidas-help">Entradas e saídas pela equipe comercial informada no S4E.</p></div>
+          <div id="vidasEquipes" class="vidas-centros"></div>
+        </section>
+      </div>
+
+      <div id="vendasScreen" class="unified-pane hidden">
       <section class="vendas-hero">
         <div class="vendas-hero-copy">
           <p class="eyebrow">S4E · PAINEL DE VENDAS</p>
@@ -1635,77 +1708,15 @@
         <div id="vendasDetailBody" class="vendas-detail-body"></div>
         <div id="vendasDetailActions" class="vendas-detail-actions"></div>
       </dialog>
-    </div>
+      </div>
 
-    <div id="vidasScreen" class="screen hidden">
-      <section class="vidas-hero">
-        <div class="vidas-hero-copy">
-          <p class="eyebrow">S4E · CARTEIRA · SOMENTE LEITURA</p>
-          <h2>Movimentação de Vidas</h2>
-          <p>Quem entrou, quem saiu e quem trouxe cada vida no período. A movimentação vem do relatório de vendas do S4E e a comparação da carteira vem das apurações mensais — tudo em modo somente leitura.</p>
-        </div>
-        <div class="vidas-hero-stamp">
-          <span>Movimentações lidas do S4E</span>
-          <strong id="vidasChecked">—</strong>
-          <small id="vidasCheckedNote">Aguardando a primeira consulta</small>
-        </div>
-      </section>
-
-      <section class="vidas-panel">
-        <form id="vidasForm" class="vidas-toolbar">
-          <label>De<input id="vidasStart" type="date" required></label>
-          <label>Até<input id="vidasEnd" type="date" required></label>
-          <label>Centro de custo<select id="vidasCentro"><option value="">Todos os centros</option></select></label>
-          <label>Grupo<select id="vidasGrupo"><option value="">Todos os grupos</option></select></label>
-          <button id="vidasApply" class="button button-primary" type="submit">Aplicar</button>
-          <button id="vidasRefresh" class="button button-secondary" type="button">Atualizar do S4E</button>
-          <button id="vidasExport" class="button button-secondary" type="button">Baixar planilha</button>
-        </form>
-        <p class="vidas-help">Até 31 dias, sem datas futuras. A tela atualiza sozinha quando os dados do período estão com mais de 30 minutos. A planilha baixa o período e os filtros aplicados: resumo, movimentações linha a linha, empresas, centros de custo, grupos, vendedores, equipes, motivos, movimento diário e as pessoas consultadas na aba Pessoas.</p>
-        <p id="vidasMonitor" class="vidas-monitor" role="status" aria-live="polite"></p>
-        <progress id="vidasProgress" class="hidden" max="100" aria-label="Progresso da consulta de movimentação"></progress>
-        <p id="vidasError" class="vidas-error hidden" role="alert"></p>
-      </section>
-
+      <div id="unifiedMov" class="unified-pane hidden">
       <div class="vidas-tabs" role="tablist" aria-label="Seções da Movimentação de Vidas">
-        <button type="button" id="vidasTabGeral" class="vidas-tab active" role="tab" aria-selected="true" aria-controls="vidasPaneGeral" data-vidas-tab="geral">Visão geral</button>
-        <button type="button" id="vidasTabCarteira" class="vidas-tab" role="tab" aria-selected="false" aria-controls="vidasPaneCarteira" data-vidas-tab="carteira">Carteira</button>
+        <button type="button" id="vidasTabCarteira" class="vidas-tab active" role="tab" aria-selected="true" aria-controls="vidasPaneCarteira" data-vidas-tab="carteira">Carteira</button>
         <button type="button" id="vidasTabEmpresas" class="vidas-tab" role="tab" aria-selected="false" aria-controls="vidasPaneEmpresas" data-vidas-tab="empresas">Empresas <span id="vidasTabEmpresasCount" class="vidas-tab-count"></span></button>
-        <button type="button" id="vidasTabPessoas" class="vidas-tab" role="tab" aria-selected="false" aria-controls="vidasPanePessoas" data-vidas-tab="pessoas">Pessoas <span id="vidasTabPessoasCount" class="vidas-tab-count"></span></button>
       </div>
 
-      <div id="vidasPaneGeral" class="vidas-pane" role="tabpanel" aria-labelledby="vidasTabGeral">
-        <div id="vidasKpis" class="vidas-kpis"></div>
-
-        <section class="vidas-panel">
-          <div class="vidas-panel-head"><h3>Entradas e saídas por dia</h3><p id="vidasChartNote" class="vidas-help"></p></div>
-          <div id="vidasChart" class="vidas-chart"></div>
-        </section>
-
-        <div class="vidas-grid">
-          <section class="vidas-panel">
-            <div class="vidas-panel-head"><h3>Saldo acumulado no período</h3><p class="vidas-help">Entradas menos saídas, somadas dia a dia.</p></div>
-            <div id="vidasBalance" class="vidas-chart"></div>
-          </section>
-          <section class="vidas-panel">
-            <div class="vidas-panel-head"><h3>Saídas por motivo</h3><p id="vidasMotivosNote" class="vidas-help"></p></div>
-            <div id="vidasMotivos" class="vidas-rank"></div>
-          </section>
-        </div>
-
-        <div class="vidas-grid">
-          <section class="vidas-panel">
-            <div class="vidas-panel-head"><h3>Quem trouxe as vidas</h3><p class="vidas-help">Vendas do período atribuídas ao vendedor no S4E.</p></div>
-            <div id="vidasRanking" class="vidas-rank"></div>
-          </section>
-          <section class="vidas-panel">
-            <div class="vidas-panel-head"><h3>Movimentação por equipe</h3><p class="vidas-help">Entradas e saídas pela equipe comercial informada no S4E.</p></div>
-            <div id="vidasEquipes" class="vidas-centros"></div>
-          </section>
-        </div>
-      </div>
-
-      <div id="vidasPaneCarteira" class="vidas-pane hidden" role="tabpanel" aria-labelledby="vidasTabCarteira">
+      <div id="vidasPaneCarteira" class="vidas-pane" role="tabpanel" aria-labelledby="vidasTabCarteira">
         <div class="vidas-grid">
           <section class="vidas-panel">
             <div class="vidas-panel-head"><h3>Carteira por centro de custo</h3><p id="vidasCentrosNote" class="vidas-help"></p></div>
@@ -1730,8 +1741,9 @@
           <p id="vidasEmpty" class="empty-state hidden"></p>
         </section>
       </div>
+      </div>
 
-      <div id="vidasPanePessoas" class="vidas-pane hidden" role="tabpanel" aria-labelledby="vidasTabPessoas">
+      <div id="unifiedPessoas" class="unified-pane hidden">
         <section class="vidas-panel vidas-upload">
           <div class="vidas-panel-head">
             <h3>Buscar pessoas no S4E</h3>
@@ -4448,7 +4460,7 @@
   window.leaveFeedScreen = function () { window.__feedVisible = false; window.dispatchEvent(new Event('portal:feed-leave')); };
 </script>
 <script defer src="offline-demands.js?v=20261123d"></script>
-<script defer src="access.js?v=20261126a"></script>
+<script defer src="access.js?v=20261201a"></script>
 <script defer src="sabi.js?v=20261124a"></script>
 <script defer src="sabi-central.js?v=20261124c"></script>
 <script defer src="ponto.js?v=20261126a"></script>
@@ -4457,7 +4469,7 @@
 <script defer src="commission-notifications.js?v=20261113a2"></script>
 <script defer src="app.js?v=20261119a"></script>
 <script defer src="vendas.js?v=20261201c"></script>
-<script defer src="vidas.js?v=20261113v5"></script>
+<script defer src="vidas.js?v=20261201a"></script>
 <script defer src="cct-act.js?v=20261130a"></script>
 <script defer src="email-center.js?v=20261111e1"></script>
 <script defer src="movimentacoes.js?v=20261117a"></script>

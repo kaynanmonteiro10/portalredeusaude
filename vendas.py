@@ -117,6 +117,20 @@ def overview(db, start, end):
     return {'snapshot': snapshot_payload(db, row) if row else None, 'job': job_status(), 'companies': companies(db)}
 
 
+def windows(db, limit=12):
+    """Janelas já consultadas no S4E, da mais recente para a mais antiga, para o painel de diagnóstico."""
+    result = []
+    for row in db.execute('SELECT id,start_date,end_date,checked_at,payload FROM vendas_snapshots ORDER BY id DESC LIMIT ?',
+                          (int(limit),)):
+        data = json.loads(row['payload'])
+        result.append({
+            'id': row['id'], 'start': row['start_date'], 'end': row['end_date'], 'checkedAt': row['checked_at'],
+            'mode': 'year' if data.get('granularity') == 'month' else 'range',
+            'records': len(data.get('rows') or []), 'teams': len(data.get('teams') or []),
+        })
+    return result
+
+
 def confirm_link(db, payload, user_id):
     if not isinstance(payload, dict):
         raise ValueError('Informe o vínculo em um objeto JSON.')
