@@ -33,7 +33,7 @@
 <link rel="stylesheet" href="notas.css?v=20261113n1">
 <link rel="stylesheet" href="recibos.css?v=20261113r3">
 <link rel="stylesheet" href="retornos.css?v=20261111a">
-<link rel="stylesheet" href="vendas.css?v=20261201b">
+<link rel="stylesheet" href="vendas.css?v=20261201c">
 <link rel="stylesheet" href="vidas.css?v=20261113v5">
 <link rel="stylesheet" href="cct-act.css?v=20261130a">
 <link rel="stylesheet" href="movimentacoes.css?v=20261117a">
@@ -1526,14 +1526,21 @@
 
       <section class="vendas-panel">
         <div class="vendas-panel-head">
-          <h3>Período da consulta</h3>
-          <p class="vendas-help">Consulta externa do S4E de até 31 dias, sem datas futuras. Os dados ficam salvos para reutilização.</p>
+          <h3>Janela de análise</h3>
+          <p class="vendas-help">Escolha um período (até 31 dias), um mês ou um ano inteiro. O ano é montado aglomerando os meses no S4E.</p>
+        </div>
+        <div class="vendas-modes" id="vendasModes" role="tablist" aria-label="Tipo de janela">
+          <button type="button" class="vendas-mode is-active" data-mode="range" role="tab" aria-selected="true">Período</button>
+          <button type="button" class="vendas-mode" data-mode="month" role="tab" aria-selected="false">Mês</button>
+          <button type="button" class="vendas-mode" data-mode="year" role="tab" aria-selected="false">Ano</button>
         </div>
         <form id="vendasPeriodForm" class="vendas-toolbar">
-          <label>De<input id="vendasStart" type="date" required></label>
-          <label>Até<input id="vendasEnd" type="date" required></label>
-          <button id="vendasConsult" type="submit" class="button button-primary">Consultar período</button>
-          <button id="vendasToday" type="button" class="button button-secondary">Hoje</button>
+          <label data-window="range">De<input id="vendasStart" type="date" required></label>
+          <label data-window="range">Até<input id="vendasEnd" type="date" required></label>
+          <label data-window="month" class="hidden">Mês<input id="vendasMonth" type="month"></label>
+          <label data-window="year" class="hidden">Ano<input id="vendasYear" type="number" min="2000" max="2100" step="1"></label>
+          <button id="vendasConsult" type="submit" class="button button-primary">Consultar</button>
+          <button id="vendasToday" type="button" class="button button-secondary">Atual</button>
         </form>
         <p id="vendasMonitor" class="vendas-monitor" role="status" aria-live="polite"></p>
         <progress id="vendasProgress" class="hidden" aria-label="Progresso da consulta"></progress>
@@ -1562,7 +1569,7 @@
 
       <section class="vendas-charts" aria-label="Gráficos do período">
         <article class="vendas-chart-card vendas-chart-wide">
-          <header><h4>Vendas por dia</h4><span class="vendas-chart-hint">Valor de vendas (área) e cancelamentos (linha)</span></header>
+          <header><h4 id="vendasTrendTitle">Vendas por dia</h4><span class="vendas-chart-hint" id="vendasTrendHint">Valor de vendas (área) e cancelamentos (linha)</span></header>
           <div id="vendasTrend" class="vendas-chart-body"></div>
         </article>
         <article class="vendas-chart-card">
@@ -1574,7 +1581,7 @@
           <div id="vendasMixChart" class="vendas-chart-body"></div>
         </article>
         <article class="vendas-chart-card">
-          <header><h4>Top empresas</h4><span class="vendas-chart-hint">Maiores valores no recorte</span></header>
+          <header><h4 id="vendasCompanyChartTitle">Top empresas</h4><span class="vendas-chart-hint" id="vendasCompanyChartHint">Maiores valores no recorte</span></header>
           <div id="vendasCompanyChart" class="vendas-chart-body"></div>
         </article>
       </section>
@@ -1586,7 +1593,14 @@
         </div>
         <div id="vendasOfficial" class="vendas-official"></div>
         <div class="vendas-table-wrap"><table class="history-table vendas-table"><thead><tr><th>Equipe</th><th>Vidas</th><th>Contratos</th><th>Valor de vendas</th><th>Ticket médio</th><th>Vidas canceladas</th><th>Valor cancelado</th><th>Média cancelada</th></tr></thead><tbody id="vendasTeams"></tbody></table></div>
-        <div id="vendasBreakdowns" class="vendas-breakdowns"></div>
+      </section>
+
+      <section class="vendas-panel">
+        <div class="vendas-panel-head">
+          <h3>Indicadores por segmento</h3>
+          <p class="vendas-help">Distribuição oficial do S4E (totais da janela, independentes dos filtros) por plano, pagamento, situação, tipo de cliente, estado e cidade. As barras representam o percentual de valor de cada categoria.</p>
+        </div>
+        <div id="vendasBreakdowns" class="vendas-bi"></div>
       </section>
 
       <section class="vendas-panel">
@@ -1594,7 +1608,7 @@
           <h3>Registros e vínculos</h3>
           <p class="vendas-notice">A comissão exibida é a informação do S4E; não comprova pagamento. Cálculos previstos permanecem na tela Comissões.</p>
         </div>
-        <div class="vendas-table-wrap"><table class="history-table vendas-table"><thead><tr><th>Tipo / situação</th><th>Cliente / empresa</th><th>Equipe / vendedor</th><th>Registro / lote</th><th>Valor S4E</th><th>Comissão S4E (texto)</th><th>Contrato vinculado</th><th>Detalhes</th></tr></thead><tbody id="vendasRows"></tbody></table></div>
+        <div class="vendas-table-wrap"><table class="history-table vendas-table"><thead><tr><th>Tipo / situação</th><th>Cliente / empresa</th><th>Equipe / vendedor</th><th>Registro / lote</th><th>Valor S4E</th><th>Comissão S4E (texto)</th><th>Contrato vinculado</th><th>Ações</th></tr></thead><tbody id="vendasRows"></tbody></table></div>
         <p id="vendasEmpty" class="empty-state"></p>
       </section>
       <dialog id="vendasLinkDialog" class="vendas-dialog" aria-labelledby="vendasLinkTitle">
@@ -1608,6 +1622,18 @@
           <p id="vendasLinkError" class="vendas-error hidden" role="alert"></p>
           <div class="form-actions"><button id="vendasLinkCancel" class="button button-secondary" type="button">Cancelar</button><button id="vendasLinkConfirm" class="button button-primary" type="submit">Confirmar vínculo</button></div>
         </form>
+      </dialog>
+      <dialog id="vendasDetailDialog" class="vendas-dialog vendas-detail-dialog" aria-labelledby="vendasDetailTitle">
+        <div class="vendas-detail-head">
+          <div class="vendas-detail-heading">
+            <span id="vendasDetailTag" class="vendas-tag">Registro</span>
+            <h3 id="vendasDetailTitle">Detalhes do registro</h3>
+            <p id="vendasDetailSubtitle" class="vendas-help"></p>
+          </div>
+          <button id="vendasDetailClose" class="button button-secondary" type="button">Fechar</button>
+        </div>
+        <div id="vendasDetailBody" class="vendas-detail-body"></div>
+        <div id="vendasDetailActions" class="vendas-detail-actions"></div>
       </dialog>
     </div>
 
@@ -4430,7 +4456,7 @@
 <script defer src="contract-notifications.js?v=20261112c1"></script>
 <script defer src="commission-notifications.js?v=20261113a2"></script>
 <script defer src="app.js?v=20261119a"></script>
-<script defer src="vendas.js?v=20261201b"></script>
+<script defer src="vendas.js?v=20261201c"></script>
 <script defer src="vidas.js?v=20261113v5"></script>
 <script defer src="cct-act.js?v=20261130a"></script>
 <script defer src="email-center.js?v=20261111e1"></script>

@@ -3,7 +3,8 @@
   const el = id => document.getElementById(id);
   const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const text = value => value === null || value === undefined || value === '' ? 'Não informado' : String(value);
-  const state = { active: false, epoch: 0, timer: null, controller: null, busy: false, start: '', end: '', snapshots: new Map(), attempted: new Set(), companies: [], companyId: '', job: null, error: '', link: null, polls: 0, pending: false, searchTimer: null };
+  const state = { active: false, epoch: 0, timer: null, controller: null, busy: false, mode: 'range', start: '', end: '', year: '', snapshots: new Map(), attempted: new Set(), companies: [], companyId: '', job: null, error: '', link: null, detail: null, polls: 0, pending: false, searchTimer: null };
+  const INDICATORS = [['plan', 'Plano'], ['paymentType', 'Forma de pagamento'], ['periodStatus', 'Situação no período'], ['currentStatus', 'Situação atual'], ['clientType', 'Tipo de cliente'], ['state', 'Estado'], ['city', 'Cidade']];
   const today = () => {
     const d = new Date();
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -12,6 +13,7 @@
   const admin = () => window.PortalAccess?.Access?.user?.role === 'admin';
   const visible = () => state.active && admin() && !document.hidden && !el('vendasScreen').classList.contains('hidden') && !document.body.classList.contains('locked');
   const current = () => state.snapshots.get(key());
+  const isAggregate = snapshot => (snapshot === undefined ? current() : snapshot)?.granularity === 'month';
   const status = row => row.kind === 'cancelled' ? 'Cancelado' : text(row.status);
   const team = row => text(row.team);
   const seller = row => text(row.seller);
@@ -52,6 +54,11 @@
     }
     return out;
   };
+  const windowLabel = snapshot => {
+    if (!snapshot) return `${dateLabel(state.start)} a ${dateLabel(state.end)}`;
+    if (isAggregate(snapshot)) return `Ano ${String(snapshot.start).slice(0, 4)}`;
+    return `${dateLabel(snapshot.start)} a ${dateLabel(snapshot.end)}`;
+  };
 
   function invalidate() {
     state.epoch += 1;
@@ -78,7 +85,7 @@
       showSystemLock(data);
       throw new DOMException('Portal bloqueado', 'AbortError');
     }
-    if (!response.ok) throw new Error(data.error || 'Não foi possível consultar as vendas. Tente novamente pelo botão Consultar período.');
+    if (!response.ok) throw new Error(data.error || 'Não foi possível consultar as vendas. Tente novamente pelo botão Consultar.');
     return data;
   }
   function periodError(start, end) {
@@ -94,6 +101,37 @@
     if ((b - a) / 86400000 + 1 > 31) return 'Selecione um período de até 31 dias.';
     return '';
   }
+  function monthBounds(value) {
+    const match = /^(\d{4})-(\d{2})$/.exec(String(value || ''));
+    if (!match || Number(match[2]) < 1 || Number(match[2]) > 12) return null;
+    const last = new Date(Number(match[1]), Number(match[2]), 0).getDate();
+    return { start: `${match[1]}-${match[2]}-01`, end: `${match[1]}-${match[2]}-${String(last).padStart(2, '0')}` };
+  }
+  function planWindow() {
+    if (state.mode === 'month') {
+      const value = el('vendasMonth').value;
+      const bounds = monthBounds(value);
+      if (!bounds) return { error: 'Escolha um mês válido.' };
+      if (bounds.start > today()) return { error: 'Não é possível consultar um mês futuro.' };
+      return { queryMode: 'range', start: bounds.start, end: bounds.end > today() ? today() : bounds.end, year: '' };
+    }
+    if (state.mode === 'year') {
+      const value = String(el('vendasYear').value || '').trim();
+      const maxYear = Number(today().slice(0, 4));
+      const year = Number(value);
+      if (!/^\d{4}$/.test(value) || year < 2000 || year > maxYear) return { error: `Escolha um ano entre 2000 e ${maxYear}.` };
+      return { queryMode: 'year', start: `${value}-01-01`, end: year === maxYear ? today() : `${value}-12-31`, year: value };
+    }
+    const start = el('vendasStart').value, end = el('vendasEnd').value;
+    const error = periodError(start, end);
+    if (error) return { error };
+    return { queryMode: 'range', start, end, year: '' };
+  }
+  function queryParams() {
+    const params = new URLSearchParams({ start: state.start, end: state.end });
+    if (state.mode === 'year') { params.set('mode', 'year'); params.set('year', state.year); }
+    return params;
+  }
   function initializeDates() {
     if (state.start) return;
     state.end = today();
@@ -101,6 +139,23 @@
     el('vendasStart').value = state.start;
     el('vendasEnd').value = state.end;
     el('vendasStart').max = el('vendasEnd').max = today();
+    el('vendasMonth').value = state.end.slice(0, 7);
+    el('vendasYear').value = state.end.slice(0, 4);
+    el('vendasYear').max = state.end.slice(0, 4);
+  }
+  function applyMode(mode) {
+    state.mode = ['month', 'year'].includes(mode) ? mode : 'range';
+    const tabs = el('vendasModes').querySelectorAll('button[data-mode]');
+    tabs.forEach(button => {
+      const active = button.dataset.mode === state.mode;
+      button.classList.toggle('is-active', active);
+      button.setAttribute('aria-selected', active ? 'true' : 'false');
+    });
+    el('vendasPeriodForm').querySelectorAll('label[data-window]').forEach(label => {
+      label.classList.toggle('hidden', label.dataset.window !== state.mode);
+    });
+    if (state.mode === 'month' && !el('vendasMonth').value) el('vendasMonth').value = today().slice(0, 7);
+    if (state.mode === 'year' && !el('vendasYear').value) el('vendasYear').value = today().slice(0, 4);
   }
   function accept(data) {
     const snapshot = data.snapshot;
@@ -116,7 +171,7 @@
     clearTimeout(state.timer);
     if (!visible() || state.error) return;
     if (state.job?.running && state.polls >= 360) {
-      state.error = 'A consulta continua em andamento. O acompanhamento foi pausado; use Consultar período para verificar novamente.';
+      state.error = 'A consulta continua em andamento. O acompanhamento foi pausado; use Consultar para verificar novamente.';
       renderMonitor();
       return;
     }
@@ -128,19 +183,19 @@
     state.busy = true;
     renderMonitor();
     try {
-      const data = await request(`/api/vendas?${new URLSearchParams({ start: state.start, end: state.end })}`, {}, epoch, token);
+      const data = await request(`/api/vendas?${queryParams()}`, {}, epoch, token);
       if (!valid(epoch, token)) return;
       accept(data);
       state.polls = state.job?.running ? state.polls + 1 : 0;
       if (!state.job?.running && !state.error && (state.pending || (auto && !current() && !state.attempted.has(key())))) {
         state.pending = false;
         state.attempted.add(key());
-        const result = await request('/api/vendas/consultar', { method: 'POST', body: JSON.stringify({ start: state.start, end: state.end }) }, epoch, token);
+        const result = await request('/api/vendas/consultar', { method: 'POST', body: JSON.stringify(consultPayload()) }, epoch, token);
         if (!valid(epoch, token)) return;
         state.job = result.job;
       }
     } catch (error) {
-      if (valid(epoch, token) && error.name !== 'AbortError') state.error = error.message || 'Não foi possível conectar. Use Consultar período para tentar novamente.';
+      if (valid(epoch, token) && error.name !== 'AbortError') state.error = error.message || 'Não foi possível conectar. Use Consultar para tentar novamente.';
     } finally {
       if (valid(epoch, token)) {
         state.busy = false;
@@ -150,15 +205,18 @@
       }
     }
   }
+  function consultPayload() {
+    return state.mode === 'year' ? { mode: 'year', year: state.year } : { start: state.start, end: state.end };
+  }
   async function consult() {
     if (!visible() || state.busy) return;
-    const start = el('vendasStart').value, end = el('vendasEnd').value;
-    const error = periodError(start, end);
-    if (error) { state.error = error; renderMonitor(); return; }
-    const changed = start !== state.start || end !== state.end;
+    const plan = planWindow();
+    if (plan.error) { state.error = plan.error; renderMonitor(); return; }
+    const changed = plan.start !== state.start || plan.end !== state.end;
     invalidate();
-    state.start = start;
-    state.end = end;
+    state.start = plan.start;
+    state.end = plan.end;
+    state.year = plan.year;
     state.error = '';
     state.polls = 0;
     state.attempted.add(key());
@@ -169,11 +227,11 @@
     state.busy = true;
     renderMonitor();
     try {
-      const cached = await request(`/api/vendas?${new URLSearchParams({ start, end })}`, {}, epoch, token);
+      const cached = await request(`/api/vendas?${queryParams()}`, {}, epoch, token);
       accept(cached);
-      state.pending = Boolean(state.job?.running && (state.job.start !== start || state.job.end !== end));
+      state.pending = Boolean(state.job?.running && (state.job.start !== state.start || state.job.end !== state.end));
       if (!state.job?.running) {
-        const data = await request('/api/vendas/consultar', { method: 'POST', body: JSON.stringify({ start, end }) }, epoch, token);
+        const data = await request('/api/vendas/consultar', { method: 'POST', body: JSON.stringify(consultPayload()) }, epoch, token);
         if (!valid(epoch, token)) return;
         state.job = data.job;
         state.error = state.job?.error ? text(state.job.error) : '';
@@ -191,7 +249,8 @@
   }
   function renderMonitor() {
     const job = state.job;
-    let message = state.busy ? 'Consultando período…' : `Período selecionado: ${dateLabel(state.start)} a ${dateLabel(state.end)}.`;
+    const label = state.mode === 'year' ? `Ano ${state.year}` : state.mode === 'month' ? `Mês ${el('vendasMonth').value || '—'}` : `${dateLabel(state.start)} a ${dateLabel(state.end)}`;
+    let message = state.busy ? 'Consultando…' : `Janela selecionada: ${label}.`;
     if (job?.running) {
       const began = new Date(job.startedAt).getTime();
       const seconds = Number.isFinite(began) ? Math.max(0, Math.floor((Date.now() - began) / 1000)) : null;
@@ -199,7 +258,7 @@
       if (seconds !== null) message += ` · Decorrido: ${Math.floor(seconds / 60)}min ${seconds % 60}s`;
       if (job.done !== null && job.done !== undefined && job.total !== null && job.total !== undefined) message += ` · ${job.done}/${job.total}`;
     } else if (job?.message && job.start === state.start && job.end === state.end) message += ` ${text(job.message)}`;
-    if (state.pending) message += ` · O período ${dateLabel(state.start)} a ${dateLabel(state.end)} será consultado após a conclusão atual.`;
+    if (state.pending) message += ` · A janela ${dateLabel(state.start)} a ${dateLabel(state.end)} será consultada após a conclusão atual.`;
     el('vendasMonitor').textContent = message;
     const progress = el('vendasProgress');
     progress.classList.toggle('hidden', !job?.running);
@@ -265,35 +324,93 @@
     });
     return map;
   }
+  function aggregateTotals() {
+    return (current()?.teams || []).reduce((sum, item) => {
+      sum.value += numeric(item.value);
+      sum.cancelledValue += numeric(item.cancelledValue);
+      sum.lives += numeric(item.lives);
+      sum.contracts += numeric(item.contracts);
+      sum.cancelledLives += numeric(item.cancelledLives);
+      return sum;
+    }, { value: 0, cancelledValue: 0, lives: 0, contracts: 0, cancelledLives: 0 });
+  }
 
   /* ── KPIs ───────────────────────────────────────────── */
   function renderKpis(rows) {
     const host = el('vendasTotals');
-    if (!current()) { host.innerHTML = ''; return; }
-    const sales = rows.filter(r => r.kind === 'sale');
-    const cancel = rows.filter(r => r.kind === 'cancelled');
-    const salesValue = sales.reduce((sum, r) => sum + numeric(r.value), 0);
-    const cancelValue = cancel.reduce((sum, r) => sum + numeric(r.value), 0);
-    const ticket = sales.length ? salesValue / sales.length : 0;
-    const rate = salesValue ? (cancelValue / salesValue) * 100 : 0;
-    const cards = [
-      { cls: 'kpi-sales', label: 'Vendas', value: money(salesValue), note: `${sales.length.toLocaleString('pt-BR')} venda(s) no recorte` },
-      { cls: 'kpi-cancel', label: 'Cancelamentos', value: money(cancelValue), note: `${cancel.length.toLocaleString('pt-BR')} cancelamento(s) no recorte` },
-      { cls: 'kpi-records', label: 'Registros', value: (sales.length + cancel.length).toLocaleString('pt-BR'), note: `${sales.length} vendas · ${cancel.length} cancelamentos` },
-      { cls: 'kpi-ticket', label: 'Ticket médio', value: money(ticket), note: 'Valor médio por venda' },
-      { cls: 'kpi-rate', label: 'Taxa de cancelamento', value: pct(rate), note: 'Valor cancelado sobre vendas' },
-    ];
+    const snapshot = current();
+    if (!snapshot) { host.innerHTML = ''; return; }
+    let cards;
+    if (isAggregate(snapshot)) {
+      const totals = aggregateTotals();
+      const ticket = totals.contracts ? totals.value / totals.contracts : 0;
+      const rate = totals.value ? (totals.cancelledValue / totals.value) * 100 : 0;
+      cards = [
+        { cls: 'kpi-sales', label: 'Vendas', value: money(totals.value), note: `${totals.contracts.toLocaleString('pt-BR')} contrato(s) no ano` },
+        { cls: 'kpi-cancel', label: 'Cancelamentos', value: money(totals.cancelledValue), note: `${totals.cancelledLives.toLocaleString('pt-BR')} vida(s) cancelada(s)` },
+        { cls: 'kpi-records', label: 'Vidas vendidas', value: totals.lives.toLocaleString('pt-BR'), note: `${totals.contracts.toLocaleString('pt-BR')} contratos no ano` },
+        { cls: 'kpi-ticket', label: 'Ticket médio', value: money(ticket), note: 'Valor médio por contrato' },
+        { cls: 'kpi-rate', label: 'Taxa de cancelamento', value: pct(rate), note: 'Valor cancelado sobre vendas' },
+      ];
+    } else {
+      const sales = rows.filter(r => r.kind === 'sale');
+      const cancel = rows.filter(r => r.kind === 'cancelled');
+      const salesValue = sales.reduce((sum, r) => sum + numeric(r.value), 0);
+      const cancelValue = cancel.reduce((sum, r) => sum + numeric(r.value), 0);
+      const ticket = sales.length ? salesValue / sales.length : 0;
+      const rate = salesValue ? (cancelValue / salesValue) * 100 : 0;
+      cards = [
+        { cls: 'kpi-sales', label: 'Vendas', value: money(salesValue), note: `${sales.length.toLocaleString('pt-BR')} venda(s) no recorte` },
+        { cls: 'kpi-cancel', label: 'Cancelamentos', value: money(cancelValue), note: `${cancel.length.toLocaleString('pt-BR')} cancelamento(s) no recorte` },
+        { cls: 'kpi-records', label: 'Registros', value: (sales.length + cancel.length).toLocaleString('pt-BR'), note: `${sales.length} vendas · ${cancel.length} cancelamentos` },
+        { cls: 'kpi-ticket', label: 'Ticket médio', value: money(ticket), note: 'Valor médio por venda' },
+        { cls: 'kpi-rate', label: 'Taxa de cancelamento', value: pct(rate), note: 'Valor cancelado sobre vendas' },
+      ];
+    }
     host.innerHTML = cards.map(c => `<article class="${c.cls}"><span>${esc(c.label)}</span><strong>${esc(c.value)}</strong><small>${esc(c.note)}</small></article>`).join('');
   }
 
-  /* ── Gráfico: vendas por dia ────────────────────────── */
+  /* ── Gráfico de linha/área (reutilizado por dia e por mês) ── */
+  function lineChart(host, points, salesVals, cancelVals, ariaLabel) {
+    const maxV = Math.max(1, ...salesVals, ...cancelVals);
+    const W = 760, H = 240, padL = 58, padR = 16, padT = 16, padB = 30;
+    const plotW = W - padL - padR, plotH = H - padT - padB, n = points.length;
+    const x = i => padL + (n === 1 ? plotW / 2 : (i * plotW) / (n - 1));
+    const y = v => padT + plotH * (1 - v / maxV);
+    const line = vals => vals.map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
+    const baseline = (padT + plotH).toFixed(1);
+    const area = `${line(salesVals)} L${x(n - 1).toFixed(1)},${baseline} L${x(0).toFixed(1)},${baseline} Z`;
+    const grid = [0, 1, 2, 3, 4].map(k => {
+      const gy = padT + (plotH * k) / 4;
+      return `<line class="vendas-grid-line" x1="${padL}" y1="${gy.toFixed(1)}" x2="${W - padR}" y2="${gy.toFixed(1)}"/><text class="vendas-axis" x="${padL - 8}" y="${(gy + 3).toFixed(1)}" text-anchor="end">${esc(compact(maxV * (1 - k / 4)))}</text>`;
+    }).join('');
+    const step = Math.max(1, Math.ceil(n / 10));
+    const xlabels = points.map((d, i) => (i % step === 0 || i === n - 1) ? `<text class="vendas-axis" x="${x(i).toFixed(1)}" y="${H - 8}" text-anchor="middle">${esc(d.label)}</text>` : '').join('');
+    host.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(ariaLabel)}">
+      <defs><linearGradient id="vendasGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#0fb6a6" stop-opacity="0.34"/><stop offset="100%" stop-color="#0fb6a6" stop-opacity="0.02"/></linearGradient></defs>
+      ${grid}
+      <path class="vendas-series-sales-fill" d="${area}"/>
+      <path class="vendas-series-sales" d="${line(salesVals)}"/>
+      <path class="vendas-series-cancel" d="${line(cancelVals)}"/>
+      ${xlabels}
+    </svg>`;
+  }
   function renderTrend(rows) {
-    const host = el('vendasTrend');
-    const days = enumerateDays(state.start, state.end);
-    if (!current() || !days.length) {
-      host.innerHTML = `<p class="vendas-chart-empty">${current() ? 'Sem dados para o período selecionado.' : 'Consulte o período para ver o gráfico.'}</p>`;
+    const host = el('vendasTrend'), snapshot = current();
+    const title = el('vendasTrendTitle'), hint = el('vendasTrendHint');
+    if (!snapshot) { title.textContent = 'Vendas por dia'; hint.textContent = 'Valor de vendas (área) e cancelamentos (linha)'; host.innerHTML = '<p class="vendas-chart-empty">Consulte uma janela para ver o gráfico.</p>'; return; }
+    if (isAggregate(snapshot)) {
+      title.textContent = 'Vendas por mês';
+      hint.textContent = 'Valor de vendas (área) e cancelamentos (linha)';
+      const monthly = Array.isArray(snapshot.monthly) ? snapshot.monthly : [];
+      if (!monthly.length) { host.innerHTML = '<p class="vendas-chart-empty">Sem meses no ano selecionado.</p>'; return; }
+      lineChart(host, monthly.map(m => ({ label: m.label || m.month || '' })), monthly.map(m => numeric(m.sales)), monthly.map(m => numeric(m.cancelled)), 'Vendas e cancelamentos por mês');
       return;
     }
+    title.textContent = 'Vendas por dia';
+    hint.textContent = 'Valor de vendas (área) e cancelamentos (linha)';
+    const days = enumerateDays(state.start, state.end);
+    if (!days.length) { host.innerHTML = '<p class="vendas-chart-empty">Sem dados para o período selecionado.</p>'; return; }
     const sales = new Map(), cancel = new Map();
     rows.forEach(row => {
       const iso = row.kind === 'sale' ? toISO(row.registeredAt) : toISO(row.cancelledAt);
@@ -301,53 +418,43 @@
       const map = row.kind === 'sale' ? sales : cancel;
       map.set(iso, (map.get(iso) || 0) + numeric(row.value));
     });
-    const sVals = days.map(d => sales.get(d.iso) || 0);
-    const cVals = days.map(d => cancel.get(d.iso) || 0);
-    const maxV = Math.max(1, ...sVals, ...cVals);
-    const W = 760, H = 240, padL = 58, padR = 16, padT = 16, padB = 30;
-    const plotW = W - padL - padR, plotH = H - padT - padB, n = days.length;
-    const x = i => padL + (n === 1 ? plotW / 2 : (i * plotW) / (n - 1));
-    const y = v => padT + plotH * (1 - v / maxV);
-    const line = vals => vals.map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
-    const baseline = (padT + plotH).toFixed(1);
-    const area = `${line(sVals)} L${x(n - 1).toFixed(1)},${baseline} L${x(0).toFixed(1)},${baseline} Z`;
-    const grid = [0, 1, 2, 3, 4].map(k => {
-      const gy = padT + (plotH * k) / 4;
-      return `<line class="vendas-grid-line" x1="${padL}" y1="${gy.toFixed(1)}" x2="${W - padR}" y2="${gy.toFixed(1)}"/><text class="vendas-axis" x="${padL - 8}" y="${(gy + 3).toFixed(1)}" text-anchor="end">${esc(compact(maxV * (1 - k / 4)))}</text>`;
-    }).join('');
-    const step = Math.max(1, Math.ceil(n / 8));
-    const xlabels = days.map((d, i) => (i % step === 0 || i === n - 1) ? `<text class="vendas-axis" x="${x(i).toFixed(1)}" y="${H - 8}" text-anchor="middle">${esc(d.label)}</text>` : '').join('');
-    host.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Vendas e cancelamentos por dia">
-      <defs><linearGradient id="vendasGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#0fb6a6" stop-opacity="0.34"/><stop offset="100%" stop-color="#0fb6a6" stop-opacity="0.02"/></linearGradient></defs>
-      ${grid}
-      <path class="vendas-series-sales-fill" d="${area}"/>
-      <path class="vendas-series-sales" d="${line(sVals)}"/>
-      <path class="vendas-series-cancel" d="${line(cVals)}"/>
-      ${xlabels}
-    </svg>`;
+    lineChart(host, days, days.map(d => sales.get(d.iso) || 0), days.map(d => cancel.get(d.iso) || 0), 'Vendas e cancelamentos por dia');
   }
 
   /* ── Gráfico: valor por equipe ──────────────────────── */
   function renderTeamChart(rows) {
     const host = el('vendasTeamChart');
-    const entries = [...groupSum(rows.filter(r => r.kind === 'sale'), r => team(r), r => numeric(r.value))]
-      .sort((a, b) => b[1] - a[1]).slice(0, 8);
-    if (!entries.length) { host.innerHTML = '<p class="vendas-chart-empty">Sem vendas no recorte atual.</p>'; return; }
+    const aggregate = isAggregate();
+    const entries = aggregate
+      ? (current()?.teams || []).map(t => [text(t.team), numeric(t.value)]).filter(([, value]) => value > 0).sort((a, b) => b[1] - a[1]).slice(0, 8)
+      : [...groupSum(rows.filter(r => r.kind === 'sale'), r => team(r), r => numeric(r.value))].sort((a, b) => b[1] - a[1]).slice(0, 8);
+    if (!entries.length) { host.innerHTML = `<p class="vendas-chart-empty">${aggregate ? 'Sem equipes no ano.' : 'Sem vendas no recorte atual.'}</p>`; return; }
     const max = Math.max(...entries.map(e => e[1]), 1);
     const active = el('vendasTeam').value;
     host.innerHTML = `<div class="vendas-bars">${entries.map(([name, value]) => {
       const width = Math.max((value / max) * 100, value ? 4 : 0);
-      return `<button type="button" class="vendas-bar-row${active === name ? ' is-active' : ''}" data-team="${esc(name)}" title="${esc(name)}"><span>${esc(name)}</span><div class="vendas-bar-track"><i style="width:${width.toFixed(1)}%"></i></div><strong>${esc(compact(value))}</strong></button>`;
+      const inner = `<span>${esc(name)}</span><div class="vendas-bar-track"><i style="width:${width.toFixed(1)}%"></i></div><strong>${esc(compact(value))}</strong>`;
+      return aggregate
+        ? `<div class="vendas-bar-row" title="${esc(name)}">${inner}</div>`
+        : `<button type="button" class="vendas-bar-row${active === name ? ' is-active' : ''}" data-team="${esc(name)}" title="${esc(name)}">${inner}</button>`;
     }).join('')}</div>`;
   }
 
   /* ── Gráfico: vendas x cancelamentos (donut) ────────── */
   function renderMixChart(rows) {
     const host = el('vendasMixChart');
-    const salesValue = rows.filter(r => r.kind === 'sale').reduce((sum, r) => sum + numeric(r.value), 0);
-    const cancelValue = rows.filter(r => r.kind === 'cancelled').reduce((sum, r) => sum + numeric(r.value), 0);
+    const snapshot = current();
+    let salesValue, cancelValue;
+    if (isAggregate(snapshot)) {
+      const totals = aggregateTotals();
+      salesValue = totals.value;
+      cancelValue = totals.cancelledValue;
+    } else {
+      salesValue = rows.filter(r => r.kind === 'sale').reduce((sum, r) => sum + numeric(r.value), 0);
+      cancelValue = rows.filter(r => r.kind === 'cancelled').reduce((sum, r) => sum + numeric(r.value), 0);
+    }
     const total = salesValue + cancelValue;
-    if (!current() || total <= 0) { host.innerHTML = `<p class="vendas-chart-empty">${current() ? 'Sem valores no recorte atual.' : 'Consulte o período para ver o gráfico.'}</p>`; return; }
+    if (!snapshot || total <= 0) { host.innerHTML = `<p class="vendas-chart-empty">${snapshot ? 'Sem valores no recorte atual.' : 'Consulte uma janela para ver o gráfico.'}</p>`; return; }
     const activeKind = el('vendasKind').value;
     const segs = [ { key: 'sale', label: 'Vendas', value: salesValue, color: '#0b8f87' }, { key: 'cancelled', label: 'Cancelamentos', value: cancelValue, color: '#cf5346' } ];
     const r = 62, cx = 75, cy = 75, circ = 2 * Math.PI * r;
@@ -358,17 +465,28 @@
       offset += len;
       return node;
     }).join('');
-    const legend = segs.map(seg => `<button type="button" data-kind="${seg.key}" class="${activeKind === seg.key ? 'is-active' : ''}"><i style="background:${seg.color}"></i><span>${esc(seg.label)}<small>${esc(money(seg.value))}</small></span><strong>${esc(pct(total ? (seg.value / total) * 100 : 0))}</strong></button>`).join('');
+    const legend = segs.map(seg => `<button type="button" data-kind="${seg.key}" class="${!isAggregate(snapshot) && activeKind === seg.key ? 'is-active' : ''}"><i style="background:${seg.color}"></i><span>${esc(seg.label)}<small>${esc(money(seg.value))}</small></span><strong>${esc(pct(total ? (seg.value / total) * 100 : 0))}</strong></button>`).join('');
     host.innerHTML = `<div class="vendas-donut-wrap"><div class="vendas-donut"><svg viewBox="0 0 150 150" role="img" aria-label="Proporção entre vendas e cancelamentos">${arcs}</svg><div class="vendas-donut-center"><strong>${esc(compact(total))}</strong><span>Total</span></div></div><div class="vendas-legend">${legend}</div></div>`;
   }
 
-  /* ── Gráfico: top empresas ──────────────────────────── */
+  /* ── Gráfico: top empresas (ou cidades no ano) ──────── */
   function renderCompanyChart(rows) {
     const host = el('vendasCompanyChart');
-    const entries = [...groupSum(rows, r => text(r.company), r => numeric(r.value))]
-      .filter(([name]) => name && name !== 'Não informado')
-      .sort((a, b) => b[1] - a[1]).slice(0, 8);
-    if (!entries.length) { host.innerHTML = '<p class="vendas-chart-empty">Sem empresas no recorte atual.</p>'; return; }
+    const title = el('vendasCompanyChartTitle'), hint = el('vendasCompanyChartHint');
+    const aggregate = isAggregate();
+    let entries;
+    if (aggregate) {
+      title.textContent = 'Top cidades';
+      hint.textContent = 'Maiores valores por cidade (indicador S4E)';
+      entries = (current()?.breakdowns?.city || []).map(item => [text(item.label), numeric(item.value)])
+        .filter(([name, value]) => name && name !== 'Não informado' && value > 0).sort((a, b) => b[1] - a[1]).slice(0, 8);
+    } else {
+      title.textContent = 'Top empresas';
+      hint.textContent = 'Maiores valores no recorte';
+      entries = [...groupSum(rows, r => text(r.company), r => numeric(r.value))]
+        .filter(([name]) => name && name !== 'Não informado').sort((a, b) => b[1] - a[1]).slice(0, 8);
+    }
+    if (!entries.length) { host.innerHTML = `<p class="vendas-chart-empty">${aggregate ? 'Sem cidades no ano.' : 'Sem empresas no recorte atual.'}</p>`; return; }
     const max = Math.max(...entries.map(e => e[1]), 1);
     host.innerHTML = `<div class="vendas-bars">${entries.map(([name, value]) => `<div class="vendas-bar-row" title="${esc(name)}"><span>${esc(name)}</span><div class="vendas-bar-track"><i style="width:${Math.max((value / max) * 100, value ? 4 : 0).toFixed(1)}%"></i></div><strong>${esc(compact(value))}</strong></div>`).join('')}</div>`;
   }
@@ -391,16 +509,25 @@
     host.innerHTML = chips.map(([label, value]) => `<div class="vendas-official-chip"><span>${esc(label)}</span><strong>${esc(value)}</strong></div>`).join('');
   }
 
-  /* ── Breakdowns oficiais ────────────────────────────── */
+  /* ── Indicadores por segmento (BI) ──────────────────── */
   function renderBreakdowns(snapshot) {
-    const names = { plan: 'Plano', paymentType: 'Forma de pagamento', periodStatus: 'Situação no período', currentStatus: 'Situação atual', clientType: 'Tipo de cliente', state: 'Estado', city: 'Cidade' };
-    el('vendasBreakdowns').innerHTML = Object.entries(names).map(([field, label]) => {
-      const entries = snapshot?.breakdowns?.[field] || [];
-      const body = entries.map(r => {
-        const width = Math.max(0, Math.min(100, numeric(r.percent)));
-        return `<tr><td>${esc(text(r.label))}</td><td>${esc(text(r.lives))}</td><td>${esc(text(r.value))}</td><td><div class="vendas-pct"><span>${esc(text(r.percent))}%</span><div class="vendas-pct-track"><i style="width:${width.toFixed(1)}%"></i></div></div></td></tr>`;
-      }).join('') || '<tr><td colspan="4">Não informado.</td></tr>';
-      return `<details><summary>${esc(label)}</summary><div class="vendas-table-wrap"><table class="history-table"><thead><tr><th>Descrição</th><th>Vidas</th><th>Valor S4E</th><th>Percentual S4E</th></tr></thead><tbody>${body}</tbody></table></div></details>`;
+    const host = el('vendasBreakdowns');
+    if (!snapshot) { host.innerHTML = '<p class="vendas-bi-empty">Consulte uma janela para ver os indicadores.</p>'; return; }
+    host.innerHTML = INDICATORS.map(([field, label]) => {
+      const entries = Array.isArray(snapshot.breakdowns?.[field]) ? snapshot.breakdowns[field].slice() : [];
+      entries.sort((a, b) => numeric(b.percent) - numeric(a.percent));
+      const total = entries.reduce((sum, item) => sum + numeric(item.value), 0);
+      const rows = entries.slice(0, 10).map(item => {
+        const width = Math.max(0, Math.min(100, numeric(item.percent)));
+        return `<div class="vendas-bi-row" title="${esc(text(item.label))} · ${esc(money(numeric(item.value)))} · ${esc(text(item.lives))} vida(s)">
+          <span class="vendas-bi-label">${esc(text(item.label))}</span>
+          <div class="vendas-bi-track"><i style="width:${width.toFixed(1)}%"></i></div>
+          <span class="vendas-bi-value">${esc(compact(numeric(item.value)))}</span>
+          <span class="vendas-bi-pct">${esc(pct(numeric(item.percent)))}</span>
+        </div>`;
+      }).join('') || '<p class="vendas-bi-empty">Sem dados.</p>';
+      const more = entries.length > 10 ? `<p class="vendas-bi-more">+${entries.length - 10} categorias · total ${esc(compact(total))}</p>` : '';
+      return `<article class="vendas-bi-card"><header><h4>${esc(label)}</h4><span>${entries.length.toLocaleString('pt-BR')} categoria(s)</span></header><div class="vendas-bi-list">${rows}</div>${more}</article>`;
     }).join('');
   }
 
@@ -411,17 +538,35 @@
     const pairs = rows.map((row, index) => ({ row, index })).filter(({ row }) => matches(row, f, null));
     el('vendasRows').innerHTML = pairs.map(({ row: r, index }) => {
       const linked = r.companyId && r.linkedCompany?.id === r.companyId;
-      const info = [['Registro', r.key], ['Empresa de origem', r.company], ['Responsável ID', r.responsibleId], ['Responsável', r.responsible], ['Vendedor ID', r.sellerId], ['Vendedor', seller(r)], ['Equipe ID', r.teamId], ['Plano', r.plan], ['Assinatura', r.signatureDate], ['Cancelado em', r.cancelledAt], ['Motivo', r.reason], ['Chave de vínculo', r.linkKey]];
-      return `<tr><td><span class="vendas-tag${r.kind === 'cancelled' ? ' vendas-cancelled' : ''}">${r.kind === 'cancelled' ? 'Cancelamento' : 'Venda'}</span><br>${esc(status(r))}</td><td><strong>${esc(text(r.client))}</strong><br>${esc(text(r.company))}</td><td>${esc(team(r))}<br>${esc(seller(r))}</td><td>${esc(text(r.kind === 'cancelled' ? r.cancelledAt : r.registeredAt))}${r.kind === 'cancelled' ? '<br>Cancelamento' : `<br>Lote: ${esc(text(r.batch))}`}</td><td>${esc(text(r.value))}</td><td>${esc(text(r.commission))}</td><td>${linked ? `<strong>${esc(text(r.linkedCompany.name))}</strong><br>${esc(text(r.linkedCompany.cnpj))}<div class="vendas-actions"><button type="button" data-vendas-contract="${index}">Contrato</button><button type="button" data-vendas-commission="${index}">Comissões</button></div>` : 'Sem vínculo confirmado'}${r.linkKey ? `<button type="button" data-vendas-link="${index}">${linked ? 'Alterar vínculo' : 'Vincular contrato'}</button>` : ''}</td><td><details><summary>Ver detalhes</summary><dl>${info.map(([label, value]) => `<dt>${esc(label)}</dt><dd>${esc(text(value))}</dd>`).join('')}</dl></details></td></tr>`;
+      const linkButtons = linked
+        ? `<button type="button" class="vendas-row-btn" data-vendas-contract="${index}">Contrato</button><button type="button" class="vendas-row-btn" data-vendas-commission="${index}">Comissões</button>`
+        : '';
+      const linkButton = r.linkKey ? `<button type="button" class="vendas-row-btn${linked ? '' : ' is-primary'}" data-vendas-link="${index}">${linked ? 'Alterar vínculo' : 'Vincular contrato'}</button>` : '';
+      const linkCell = linked
+        ? `<span class="vendas-pill is-linked">Vinculado</span><strong>${esc(text(r.linkedCompany.name))}</strong><small class="vendas-cell-sub">${esc(text(r.linkedCompany.cnpj))}</small>`
+        : '<span class="vendas-pill">Sem vínculo</span>';
+      return `<tr>
+        <td><span class="vendas-tag${r.kind === 'cancelled' ? ' vendas-cancelled' : ''}">${r.kind === 'cancelled' ? 'Cancelamento' : 'Venda'}</span><small class="vendas-cell-sub">${esc(status(r))}</small></td>
+        <td><strong class="vendas-cell-strong">${esc(text(r.client))}</strong><small class="vendas-cell-sub">${esc(text(r.company))}</small></td>
+        <td>${esc(team(r))}<small class="vendas-cell-sub">${esc(seller(r))}</small></td>
+        <td>${esc(text(r.kind === 'cancelled' ? r.cancelledAt : r.registeredAt))}<small class="vendas-cell-sub">${r.kind === 'cancelled' ? 'Cancelamento' : `Lote: ${esc(text(r.batch))}`}</small></td>
+        <td class="vendas-cell-num">${esc(text(r.value))}</td>
+        <td class="vendas-cell-comm">${esc(text(r.commission))}</td>
+        <td>${linkCell}<div class="vendas-actions">${linkButtons}${linkButton}</div></td>
+        <td><button type="button" class="vendas-row-btn" data-vendas-detail="${index}">Ver detalhes</button></td>
+      </tr>`;
     }).join('');
-    el('vendasRowCount').textContent = `${pairs.length} de ${rows.length} registros (não é contagem de contratos).`;
-    el('vendasEmpty').textContent = pairs.length ? '' : current() ? 'Nenhum registro corresponde ao período e aos filtros selecionados.' : 'Ainda não há dados consultados deste período.';
+    const aggregate = isAggregate();
+    el('vendasRowCount').textContent = aggregate
+      ? `${rows.length} registro(s) · visão anual consolidada por mês`
+      : `${pairs.length} de ${rows.length} registros (não é contagem de contratos).`;
+    el('vendasEmpty').textContent = pairs.length ? '' : aggregate ? 'A visão anual consolida os totais por mês. Para registros individuais, consulte por período ou por mês.' : current() ? 'Nenhum registro corresponde à janela e aos filtros selecionados.' : 'Ainda não há dados consultados desta janela.';
     el('vendasEmpty').classList.toggle('hidden', pairs.length > 0);
     const matchedCompany = rows.filter(row => row.companyId === state.companyId && row.linkedCompany?.id === state.companyId);
     const company = state.companies.find(c => c.id === state.companyId) || matchedCompany[0]?.linkedCompany;
     el('vendasCompanyNote').classList.toggle('hidden', !state.companyId);
     el('vendasClearCompany').classList.toggle('hidden', !state.companyId);
-    el('vendasCompanyNote').textContent = state.companyId ? `Vínculos confirmados: ${text(company?.name || state.companyId)}${company?.cnpj ? ` · ${company.cnpj}` : ''}. ${matchedCompany.length ? 'Os demais filtros também se aplicam.' : 'Sem linhas vinculadas a esta empresa no período selecionado.'}` : '';
+    el('vendasCompanyNote').textContent = state.companyId ? `Vínculos confirmados: ${text(company?.name || state.companyId)}${company?.cnpj ? ` · ${company.cnpj}` : ''}. ${matchedCompany.length ? 'Os demais filtros também se aplicam.' : 'Sem linhas vinculadas a esta empresa na janela selecionada.'}` : '';
   }
 
   /* ── Render geral ───────────────────────────────────── */
@@ -429,11 +574,11 @@
     renderMonitor();
     const snapshot = current();
     el('vendasChecked2').textContent = snapshot ? dateLabel(snapshot.checkedAt) : 'Aguardando';
-    el('vendasCheckedNote').textContent = snapshot ? `S4E · ${dateLabel(snapshot.start)} a ${dateLabel(snapshot.end)}` : 'Aguardando a primeira consulta';
-    el('vendasSnapshotTitle').textContent = snapshot ? `Dados do período · ${dateLabel(state.start)} a ${dateLabel(state.end)}` : `Sem dados · ${dateLabel(state.start)} a ${dateLabel(state.end)}`;
+    el('vendasCheckedNote').textContent = snapshot ? `S4E · ${windowLabel(snapshot)}` : 'Aguardando a primeira consulta';
+    el('vendasSnapshotTitle').textContent = snapshot ? `Dados de ${windowLabel(snapshot)}` : `Sem dados · ${windowLabel(null)}`;
     const teams = snapshot?.teams || [];
     renderOfficial(teams);
-    el('vendasTeams').innerHTML = teams.map(t => `<tr>${['team', 'lives', 'contracts', 'value', 'averageValue', 'cancelledLives', 'cancelledValue', 'cancelledAverageValue'].map(f => `<td>${esc(text(t[f]))}</td>`).join('')}</tr>`).join('') || '<tr><td colspan="8">Nenhuma equipe disponível neste período.</td></tr>';
+    el('vendasTeams').innerHTML = teams.map(t => `<tr>${['team', 'lives', 'contracts', 'value', 'averageValue', 'cancelledLives', 'cancelledValue', 'cancelledAverageValue'].map(f => `<td>${esc(text(t[f]))}</td>`).join('')}</tr>`).join('') || '<tr><td colspan="8">Nenhuma equipe disponível nesta janela.</td></tr>';
     renderBreakdowns(snapshot);
     renderDynamic();
   }
@@ -441,8 +586,8 @@
     const rows = filteredRows();
     renderKpis(rows);
     renderTrend(rows);
-    renderTeamChart(filteredRows('team'));
-    renderMixChart(filteredRows('kind'));
+    renderTeamChart(rows);
+    renderMixChart(rows);
     renderCompanyChart(rows);
     renderRows();
     el('vendasClearFilters').classList.toggle('hidden', !hasActiveFilters());
@@ -450,7 +595,7 @@
 
   /* ── Exportação ─────────────────────────────────────── */
   const COLS = ['Tipo', 'Situação', 'Cliente', 'Empresa', 'Equipe', 'Vendedor', 'Responsável', 'Data cadastro', 'Lote', 'Data assinatura', 'Cancelado em', 'Motivo', 'Valor S4E', 'Comissão S4E', 'Contrato vinculado', 'CNPJ vinculado', 'Registro'];
-  const exportBaseName = () => `vendas-${(state.start || '').replace(/-/g, '')}-a-${(state.end || '').replace(/-/g, '')}`;
+  const exportBaseName = () => isAggregate() ? `vendas-ano-${(state.start || '').slice(0, 4)}` : `vendas-${(state.start || '').replace(/-/g, '')}-a-${(state.end || '').replace(/-/g, '')}`;
   function exportRecords() {
     return filteredRows().map(r => {
       const linked = r.companyId && r.linkedCompany?.id === r.companyId;
@@ -491,34 +636,138 @@
     return `"${s.replace(/"/g, '""')}"`;
   }
   function exportCsv() {
-    if (!current()) { alert('Consulte um período antes de exportar.'); return; }
+    if (!current()) { alert('Consulte uma janela antes de exportar.'); return; }
     const records = exportRecords();
     const lines = [COLS.map(csvCell).join(';'), ...records.map(r => COLS.map(c => csvCell(r[c])).join(';'))];
     triggerDownload(new Blob(['\ufeff' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' }), `${exportBaseName()}.csv`);
   }
+  const excelNumber = value => {
+    if (typeof value === 'number') return Number.isFinite(value) ? value : null;
+    const raw = String(value ?? '').trim();
+    if (!raw) return null;
+    const n = Number(raw.replace(/R\$|%|\s/g, '').replace(/\./g, '').replace(',', '.'));
+    return Number.isFinite(n) ? n : null;
+  };
+  function styleHeader(row, argb) {
+    row.height = 22;
+    row.eachCell({ includeEmpty: true }, cell => {
+      cell.font = { bold: true, color: { argb: 'FFFFFFFF' } };
+      cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb } };
+      cell.alignment = { vertical: 'middle', horizontal: 'left' };
+      cell.border = { bottom: { style: 'thin', color: { argb: 'FFB7C4CC' } } };
+    });
+  }
+  function applyWidths(sheet, widths) {
+    sheet.columns.forEach((column, index) => { if (widths[index]) column.width = widths[index]; });
+  }
   async function exportXlsx() {
-    if (!current()) { alert('Consulte um período antes de exportar.'); return; }
+    if (!current()) { alert('Consulte uma janela antes de exportar.'); return; }
     if (!window.ExcelJS) { exportCsv(); return; }
     try {
       const snapshot = current();
+      const aggregate = isAggregate(snapshot);
       const workbook = new ExcelJS.Workbook();
       workbook.creator = 'Portal · Acompanhamento de Vendas';
-      const records = exportRecords();
-      const shRecords = workbook.addWorksheet('Registros');
-      shRecords.addRow(COLS).font = { bold: true };
-      records.forEach(r => shRecords.addRow(COLS.map(c => r[c])));
-      shRecords.columns.forEach(col => { col.width = 20; });
+      workbook.created = new Date();
+
+      /* Resumo */
+      const shSummary = workbook.addWorksheet('Resumo');
+      shSummary.addRow(['Acompanhamento de Vendas']).font = { bold: true, size: 16, color: { argb: 'FF0F3D46' } };
+      shSummary.addRow(['Janela', windowLabel(snapshot)]);
+      shSummary.addRow(['Consultado em', dateLabel(snapshot.checkedAt)]);
+      shSummary.addRow(['Tipo de consulta', aggregate ? 'Ano (consolidado mês a mês no S4E)' : 'Período (registros detalhados)']);
+      shSummary.addRow([]);
+      if (aggregate) {
+        const totals = aggregateTotals();
+        const ticket = totals.contracts ? totals.value / totals.contracts : 0;
+        const rate = totals.value ? (totals.cancelledValue / totals.value) * 100 : 0;
+        shSummary.addRow(['Indicador', 'Valor']).eachCell(cell => cell.font = { bold: true });
+        [['Vidas vendidas', totals.lives], ['Contratos', totals.contracts], ['Valor de vendas', totals.value],
+         ['Vidas canceladas', totals.cancelledLives], ['Valor cancelado', totals.cancelledValue],
+         ['Ticket médio (por contrato)', ticket], ['Taxa de cancelamento (%)', rate]].forEach(([label, value]) => shSummary.addRow([label, value]));
+      } else {
+        const sales = filteredRows().filter(r => r.kind === 'sale');
+        const cancel = filteredRows().filter(r => r.kind === 'cancelled');
+        const salesValue = sales.reduce((sum, r) => sum + numeric(r.value), 0);
+        const cancelValue = cancel.reduce((sum, r) => sum + numeric(r.value), 0);
+        shSummary.addRow(['Indicador', 'Valor']).eachCell(cell => cell.font = { bold: true });
+        [['Registros', sales.length + cancel.length], ['Vendas (registros)', sales.length], ['Cancelamentos (registros)', cancel.length],
+         ['Valor de vendas', salesValue], ['Valor cancelado', cancelValue],
+         ['Ticket médio (por venda)', sales.length ? salesValue / sales.length : 0],
+         ['Taxa de cancelamento (%)', salesValue ? (cancelValue / salesValue) * 100 : 0]].forEach(([label, value]) => shSummary.addRow([label, value]));
+      }
+      applyWidths(shSummary, [32, 28]);
+
+      /* Indicadores */
+      const shInd = workbook.addWorksheet('Indicadores');
+      styleHeader(shInd.addRow(['Indicador', 'Categoria', 'Vidas', 'Valor S4E', 'Percentual de valor']), 'FF0A6A62');
+      INDICATORS.forEach(([field, label]) => {
+        const entries = Array.isArray(snapshot.breakdowns?.[field]) ? snapshot.breakdowns[field].slice() : [];
+        entries.sort((a, b) => numeric(b.percent) - numeric(a.percent));
+        entries.forEach(item => shInd.addRow([label, text(item.label), excelNumber(item.lives), excelNumber(item.value), excelNumber(item.percent) / 100]));
+      });
+      shInd.getColumn(3).numFmt = '#,##0';
+      shInd.getColumn(4).numFmt = 'R$ #,##0.00';
+      shInd.getColumn(5).numFmt = '0.0%';
+      shInd.autoFilter = { from: 'A1', to: 'E1' };
+      shInd.views = [{ state: 'frozen', ySplit: 1 }];
+      applyWidths(shInd, [24, 34, 12, 18, 18]);
+
+      /* Equipes */
       const shTeams = workbook.addWorksheet('Equipes');
-      shTeams.addRow(['Equipe', 'Vidas', 'Contratos', 'Valor de vendas', 'Ticket médio', 'Vidas canceladas', 'Valor cancelado', 'Média cancelada']).font = { bold: true };
-      (snapshot.teams || []).forEach(t => shTeams.addRow(['team', 'lives', 'contracts', 'value', 'averageValue', 'cancelledLives', 'cancelledValue', 'cancelledAverageValue'].map(f => t[f])));
-      const shBreak = workbook.addWorksheet('Indicadores');
-      shBreak.addRow(['Indicador', 'Descrição', 'Vidas', 'Valor S4E', 'Percentual']).font = { bold: true };
-      const labels = { plan: 'Plano', paymentType: 'Forma de pagamento', periodStatus: 'Situação no período', currentStatus: 'Situação atual', clientType: 'Tipo de cliente', state: 'Estado', city: 'Cidade' };
-      Object.entries(labels).forEach(([field, label]) => (snapshot.breakdowns?.[field] || []).forEach(r => shBreak.addRow([label, r.label, r.lives, r.value, r.percent])));
+      styleHeader(shTeams.addRow(['Equipe', 'Vidas', 'Contratos', 'Valor de vendas', 'Ticket médio', 'Vidas canceladas', 'Valor cancelado', 'Média cancelada']), 'FF0B8F87');
+      (snapshot.teams || []).forEach(t => shTeams.addRow([text(t.team), excelNumber(t.lives), excelNumber(t.contracts), excelNumber(t.value), excelNumber(t.averageValue), excelNumber(t.cancelledLives), excelNumber(t.cancelledValue), excelNumber(t.cancelledAverageValue)]));
+      [2, 3, 6].forEach(c => { shTeams.getColumn(c).numFmt = '#,##0'; });
+      [4, 5, 7, 8].forEach(c => { shTeams.getColumn(c).numFmt = 'R$ #,##0.00'; });
+      shTeams.autoFilter = { from: 'A1', to: 'H1' };
+      shTeams.views = [{ state: 'frozen', ySplit: 1 }];
+      applyWidths(shTeams, [28, 12, 12, 18, 16, 16, 18, 18]);
+
+      /* Série (dias ou meses) */
+      const shSeries = workbook.addWorksheet(aggregate ? 'Série mensal' : 'Série diária');
+      styleHeader(shSeries.addRow([aggregate ? 'Mês' : 'Dia', 'Vendas', 'Cancelamentos', 'Saldo']), 'FF3D72B8');
+      if (aggregate) {
+        (snapshot.monthly || []).forEach(m => {
+          const sales = numeric(m.sales);
+          const cancelled = numeric(m.cancelled);
+          shSeries.addRow([m.label || m.month || '', sales, cancelled, sales - cancelled]);
+        });
+      } else {
+        const days = enumerateDays(state.start, state.end);
+        const sales = new Map(), cancel = new Map();
+        (snapshot.rows || []).forEach(row => {
+          const iso = row.kind === 'sale' ? toISO(row.registeredAt) : toISO(row.cancelledAt);
+          if (!iso) return;
+          const map = row.kind === 'sale' ? sales : cancel;
+          map.set(iso, (map.get(iso) || 0) + numeric(row.value));
+        });
+        days.forEach(d => {
+          const s = sales.get(d.iso) || 0, c = cancel.get(d.iso) || 0;
+          shSeries.addRow([d.label, s, c, s - c]);
+        });
+      }
+      [2, 3, 4].forEach(c => { shSeries.getColumn(c).numFmt = 'R$ #,##0.00'; });
+      shSeries.autoFilter = { from: 'A1', to: 'D1' };
+      shSeries.views = [{ state: 'frozen', ySplit: 1 }];
+      applyWidths(shSeries, [16, 18, 18, 18]);
+
+      /* Registros */
+      const shRecords = workbook.addWorksheet('Registros');
+      styleHeader(shRecords.addRow(COLS), 'FFC88921');
+      const records = exportRecords();
+      records.forEach(r => shRecords.addRow([r['Tipo'], r['Situação'], r['Cliente'], r['Empresa'], r['Equipe'], r['Vendedor'], r['Responsável'], r['Data cadastro'], r['Lote'], r['Data assinatura'], r['Cancelado em'], r['Motivo'], excelNumber(r['Valor S4E']), r['Comissão S4E'], r['Contrato vinculado'], r['CNPJ vinculado'], r['Registro']]));
+      if (!records.length) shRecords.addRow([aggregate ? 'Visão anual consolidada — sem registros individuais' : 'Nenhum registro para os filtros atuais']);
+      shRecords.getColumn(13).numFmt = 'R$ #,##0.00';
+      shRecords.autoFilter = { from: 'A1', to: 'Q1' };
+      shRecords.views = [{ state: 'frozen', ySplit: 1, xSplit: 3 }];
+      applyWidths(shRecords, [14, 14, 30, 28, 18, 20, 22, 14, 12, 14, 14, 24, 16, 20, 28, 18, 20]);
+
+      /* Filtros */
       const shFilters = workbook.addWorksheet('Filtros');
-      shFilters.addRow(['Campo', 'Valor']).font = { bold: true };
-      [['Período', `${dateLabel(state.start)} a ${dateLabel(state.end)}`], ['Consultado em', dateLabel(snapshot.checkedAt)], ['Equipe', el('vendasTeam').value || 'Todas'], ['Vendedor', el('vendasSeller').value || 'Todos'], ['Situação', el('vendasStatus').value || 'Todas'], ['Tipo', el('vendasKind').value || 'Vendas e cancelamentos'], ['Vínculos', el('vendasLinked').value || 'Todos'], ['Busca', el('vendasSearch').value || '—']].forEach(row => shFilters.addRow(row));
-      shFilters.columns = [{ width: 18 }, { width: 40 }];
+      styleHeader(shFilters.addRow(['Campo', 'Valor']), 'FF6A7C8A');
+      [['Janela', windowLabel(snapshot)], ['Modo', state.mode === 'year' ? 'Ano' : state.mode === 'month' ? 'Mês' : 'Período'], ['Equipe', el('vendasTeam').value || 'Todas'], ['Vendedor', el('vendasSeller').value || 'Todos'], ['Situação', el('vendasStatus').value || 'Todas'], ['Tipo', el('vendasKind').value || 'Vendas e cancelamentos'], ['Vínculos', el('vendasLinked').value || 'Todos'], ['Busca', el('vendasSearch').value || '—'], ['Empresa vinculada', state.companyId || '—']].forEach(row => shFilters.addRow(row));
+      applyWidths(shFilters, [22, 44]);
+
       const buffer = await workbook.xlsx.writeBuffer();
       triggerDownload(new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), `${exportBaseName()}.xlsx`);
     } catch (error) {
@@ -527,6 +776,46 @@
       exportCsv();
     }
   }
+
+  /* ── Detalhes do registro ───────────────────────────── */
+  function detailGroups(row) {
+    const linked = row.companyId && row.linkedCompany?.id === row.companyId;
+    return [
+      ['Identificação', [['Situação', status(row)], ['Empresa de origem', row.company], ['Cliente', row.client], ['Telefone', row.phone], ['Dentista', row.dentist]]],
+      ['Equipe e responsáveis', [['Equipe', team(row)], ['Equipe (ID)', row.teamId], ['Vendedor', seller(row)], ['Vendedor (ID)', row.sellerId], ['Responsável', row.responsible], ['Responsável (ID)', row.responsibleId]]],
+      ['Datas e movimento', [['Data de cadastro', row.registeredAt], ['Lote', row.batch], ['Data de assinatura', row.signatureDate], ['Cancelado em', row.cancelledAt], ['Motivo', row.reason]]],
+      ['Financeiro (S4E)', [['Plano', row.plan], ['Valor', row.value], ['Comissão (texto S4E)', row.commission]]],
+      ['Vínculo confirmado', [['Contrato do portal', linked ? row.linkedCompany.name : 'Sem vínculo confirmado'], ['CNPJ', linked ? row.linkedCompany.cnpj : '—'], ['Chave de vínculo', row.linkKey], ['Registro de origem', row.key]]],
+    ];
+  }
+  function openDetail(index) {
+    const rows = current()?.rows || [];
+    const row = rows[index];
+    if (!visible() || !row) return;
+    clearTimeout(state.timer);
+    state.detail = { index, epoch: state.epoch };
+    el('vendasDetailTag').className = `vendas-tag${row.kind === 'cancelled' ? ' vendas-cancelled' : ''}`;
+    el('vendasDetailTag').textContent = row.kind === 'cancelled' ? 'Cancelamento' : 'Venda';
+    el('vendasDetailTitle').textContent = text(row.client);
+    el('vendasDetailSubtitle').textContent = `${text(row.company)} · ${team(row)} · ${seller(row)}`;
+    el('vendasDetailBody').innerHTML = detailGroups(row).map(([title, items]) => {
+      const body = items.filter(([, value]) => value !== null && value !== undefined && value !== '').map(([label, value]) => `<div><dt>${esc(label)}</dt><dd>${esc(text(value))}</dd></div>`).join('') || '<div><dd>Não informado.</dd></div>';
+      return `<section class="vendas-detail-group"><h4>${esc(title)}</h4><dl>${body}</dl></section>`;
+    }).join('');
+    el('vendasDetailActions').innerHTML = row.linkKey ? `<button type="button" class="button button-primary" data-vendas-detail-link="${index}">${row.companyId && row.linkedCompany?.id === row.companyId ? 'Alterar vínculo' : 'Vincular contrato'}</button>` : '';
+    el('vendasDetailDialog').showModal();
+  }
+  el('vendasDetailClose').addEventListener('click', () => el('vendasDetailDialog').close());
+  el('vendasDetailDialog').addEventListener('cancel', () => { state.detail = null; });
+  el('vendasDetailDialog').addEventListener('close', () => { state.detail = null; schedule(); });
+  el('vendasDetailActions').addEventListener('click', event => {
+    const button = event.target.closest('button[data-vendas-detail-link]');
+    if (!button) return;
+    const row = current()?.rows?.[Number(button.dataset.vendasDetailLink)];
+    if (!row) return;
+    el('vendasDetailDialog').close();
+    openLink(row);
+  });
 
   /* ── Vínculo de contrato ────────────────────────────── */
   function companyOptions() {
@@ -584,8 +873,19 @@
   el('vendasCompanySelect').addEventListener('change', targetDescription);
 
   /* ── Eventos do painel ──────────────────────────────── */
+  el('vendasModes').addEventListener('click', event => {
+    const button = event.target.closest('button[data-mode]');
+    if (!button || !visible() || state.busy) return;
+    applyMode(button.dataset.mode);
+    renderMonitor();
+  });
   el('vendasPeriodForm').addEventListener('submit', event => { event.preventDefault(); consult(); });
-  el('vendasToday').addEventListener('click', () => { el('vendasStart').value = el('vendasEnd').value = today(); consult(); });
+  el('vendasToday').addEventListener('click', () => {
+    if (state.mode === 'month') el('vendasMonth').value = today().slice(0, 7);
+    else if (state.mode === 'year') el('vendasYear').value = today().slice(0, 4);
+    else el('vendasStart').value = el('vendasEnd').value = today();
+    consult();
+  });
   ['vendasTeam', 'vendasSeller', 'vendasStatus', 'vendasKind', 'vendasLinked'].forEach(id => el(id).addEventListener('change', renderDynamic));
   el('vendasSearch').addEventListener('input', () => { clearTimeout(state.searchTimer); state.searchTimer = setTimeout(renderDynamic, 150); });
   el('vendasClearCompany').addEventListener('click', () => { state.companyId = ''; renderDynamic(); });
@@ -605,7 +905,7 @@
   });
   el('vendasMixChart').addEventListener('click', event => {
     const node = event.target.closest('[data-kind]');
-    if (!node || !visible()) return;
+    if (!node || !visible() || isAggregate()) return;
     const select = el('vendasKind');
     select.value = select.value === node.dataset.kind ? '' : node.dataset.kind;
     renderDynamic();
@@ -613,11 +913,12 @@
   el('vendasRows').addEventListener('click', event => {
     const button = event.target.closest('button');
     if (!button || !visible()) return;
-    const field = ['vendasLink', 'vendasContract', 'vendasCommission'].find(f => button.dataset[f] !== undefined);
+    const field = ['vendasLink', 'vendasContract', 'vendasCommission', 'vendasDetail'].find(f => button.dataset[f] !== undefined);
     if (!field) return;
     const row = current()?.rows?.[Number(button.dataset[field])];
     if (!row) return;
     if (field === 'vendasLink') openLink(row);
+    else if (field === 'vendasDetail') openDetail(Number(button.dataset.vendasDetail));
     else if (row.companyId && row.linkedCompany?.id === row.companyId) {
       if (field === 'vendasContract') window.openContractFromVendas?.(row.companyId);
       else window.openCommissionFromVendas?.(row.companyId);
@@ -627,6 +928,7 @@
   window.enterVendasScreen = () => {
     if (!admin()) return;
     initializeDates();
+    applyMode(state.mode);
     if (state.active && visible()) return;
     state.active = true;
     state.error = '';
@@ -639,6 +941,7 @@
     state.pending = false;
     invalidate();
     el('vendasLinkDialog').close();
+    el('vendasDetailDialog').close();
   };
   window.resetVendas = () => {
     window.leaveVendasScreen();
@@ -646,16 +949,19 @@
     state.attempted.clear();
     state.companies = [];
     state.companyId = '';
-    state.start = state.end = '';
+    state.start = state.end = state.year = '';
+    state.mode = 'range';
     state.job = null;
     state.error = '';
     state.link = null;
+    state.detail = null;
     ['vendasTeam', 'vendasSeller', 'vendasStatus', 'vendasKind', 'vendasLinked', 'vendasSearch', 'vendasCompanySearch'].forEach(id => { el(id).value = ''; });
     el('vendasCompanySelect').innerHTML = '';
     el('vendasLinkSource').textContent = '';
     el('vendasLinkTarget').textContent = '';
     el('vendasLinkCancel').disabled = false;
     el('vendasLinkError').textContent = '';
+    applyMode('range');
     fillFilters();
     render();
   };
@@ -670,6 +976,7 @@
     if (!state.active) return;
     invalidate();
     el('vendasLinkDialog').close();
+    el('vendasDetailDialog').close();
     if (visible()) { state.error = ''; state.polls = 0; load(true); }
   });
 })();

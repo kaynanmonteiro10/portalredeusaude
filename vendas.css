@@ -38,6 +38,14 @@
 #vendasProgress{width:min(100%,440px);height:8px;margin-top:8px;accent-color:var(--v-teal)}
 .vendas-error{margin:10px 0 0;color:#b33432;font-size:13px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere}
 
+/* ── Abas de janela (período / mês / ano) ─────────────── */
+.vendas-modes{display:inline-flex;gap:4px;padding:4px;border-radius:11px;background:var(--v-surface-alt);border:1px solid var(--v-border);margin-bottom:14px}
+.vendas-mode{border:0;background:transparent;color:var(--v-muted);font:700 12.5px inherit;padding:8px 16px;border-radius:8px;cursor:pointer;transition:background .15s,color .15s}
+.vendas-mode:hover{color:var(--v-teal-dark)}
+.vendas-mode.is-active{background:var(--v-teal);color:#fff;box-shadow:0 6px 14px #0a6a6226}
+body[data-theme="dark"] .vendas-modes{background:#1e2f37}
+body[data-theme="dark"] .vendas-mode.is-active{background:var(--v-teal)}
+
 /* ── Barra de filtros (PowerBI) ───────────────────────── */
 .vendas-filterbar{position:sticky;top:8px;z-index:6;background:var(--v-surface);border:1px solid var(--v-border);border-radius:var(--v-radius);padding:16px 20px;margin-bottom:16px;box-shadow:0 10px 30px #18333d0f}
 .vendas-filterbar-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
@@ -127,15 +135,39 @@ button.vendas-bar-row.is-active{background:#e4f3f0}
 .vendas-cancelled{background:#fff0ec;color:#a43c2d}
 .vendas-notice{margin:0;padding:12px 14px;border-radius:10px;background:#eef3fb;color:#315079;font-size:12.5px;line-height:1.6;overflow-wrap:anywhere}
 
-/* ── Breakdowns ───────────────────────────────────────── */
-.vendas-breakdowns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:16px}
-.vendas-breakdowns details{min-width:0;border:1px solid var(--v-border);border-radius:12px;padding:13px 15px;background:var(--v-surface)}
-.vendas-breakdowns details[open]{background:var(--v-surface-alt)}
-.vendas-breakdowns .vendas-table-wrap{margin-top:12px}
-.vendas-breakdowns table{min-width:440px;width:100%}
-.vendas-pct{display:flex;align-items:center;gap:8px;min-width:120px}
-.vendas-pct-track{flex:1;height:7px;border-radius:999px;background:#e3ebf1;overflow:hidden}
-.vendas-pct-track i{display:block;height:100%;border-radius:999px;background:#7fc9bf}
+/* ── Indicadores por segmento (BI) ────────────────────── */
+.vendas-bi{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px}
+.vendas-bi-card{min-width:0;border:1px solid var(--v-border);border-radius:14px;padding:16px 18px;background:var(--v-surface);display:flex;flex-direction:column;gap:12px}
+.vendas-bi-card>header{display:flex;align-items:baseline;justify-content:space-between;gap:8px;border-bottom:1px solid var(--v-border);padding-bottom:10px}
+.vendas-bi-card>header h4{font-size:13.5px;color:var(--v-text)}
+.vendas-bi-card>header span{font-size:11px;color:var(--v-muted);white-space:nowrap}
+.vendas-bi-list{display:flex;flex-direction:column;gap:9px}
+.vendas-bi-row{display:grid;grid-template-columns:minmax(80px,34%) 1fr auto auto;align-items:center;gap:9px;font-size:12px}
+.vendas-bi-label{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--v-text);font-weight:600}
+.vendas-bi-track{height:9px;border-radius:999px;background:var(--v-surface-alt);overflow:hidden}
+.vendas-bi-track i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#0fb6a6,#0a6a62)}
+.vendas-bi-value{font-variant-numeric:tabular-nums;color:#143f46;white-space:nowrap;font-weight:600}
+.vendas-bi-pct{font-variant-numeric:tabular-nums;color:var(--v-muted);white-space:nowrap;min-width:44px;text-align:right}
+.vendas-bi-more{margin:2px 0 0;font-size:11px;color:var(--v-muted)}
+.vendas-bi-empty{margin:0;padding:22px 12px;text-align:center;color:var(--v-muted);font-size:12.5px;background:var(--v-surface-alt);border-radius:10px;grid-column:1/-1}
+body[data-theme="dark"] .vendas-bi-value{color:#eaf3f8}
+body[data-theme="dark"] .vendas-bi-track{background:#2b3d47}
+
+/* ── Células e ações da tabela de registros ───────────── */
+.vendas-cell-sub{display:block;margin-top:3px;color:var(--v-muted);font-size:11.5px;font-weight:500}
+.vendas-cell-strong{color:var(--v-text)}
+.vendas-cell-num,.vendas-cell-comm{font-variant-numeric:tabular-nums;white-space:nowrap}
+.vendas-pill{display:inline-block;border-radius:999px;padding:3px 10px;font-size:11px;font-weight:700;background:var(--v-surface-alt);color:var(--v-muted);margin-bottom:6px}
+.vendas-pill.is-linked{background:#e8f4ef;color:#176b4b}
+body[data-theme="dark"] .vendas-pill{background:#243642;color:#a9bccb}
+body[data-theme="dark"] .vendas-pill.is-linked{background:#224738;color:#b0e8ce}
+.vendas-row-btn{border:1px solid #d5dfeb;background:var(--v-surface);color:var(--v-blue);border-radius:8px;padding:6px 11px;font:600 12px inherit;cursor:pointer;transition:background .15s}
+.vendas-row-btn:hover{background:#e2ecf8}
+.vendas-row-btn.is-primary{background:var(--v-teal);border-color:var(--v-teal);color:#fff}
+.vendas-row-btn.is-primary:hover{background:var(--v-teal-dark)}
+body[data-theme="dark"] .vendas-row-btn{border-color:#33454f;background:#1e2f37;color:#9fc3ee}
+body[data-theme="dark"] .vendas-row-btn:hover{background:#263a45}
+body[data-theme="dark"] .vendas-row-btn.is-primary{background:var(--v-teal);border-color:var(--v-teal);color:#fff}
 
 /* ── Diálogo ──────────────────────────────────────────── */
 .vendas-dialog{width:min(650px,calc(100vw - 32px));max-height:calc(100dvh - 40px);overflow:auto;background:var(--v-surface);color:var(--v-text);border:1px solid var(--v-border);border-radius:18px;padding:26px}
@@ -144,6 +176,22 @@ button.vendas-bar-row.is-active{background:#e4f3f0}
 .vendas-dialog label{margin:14px 0}
 .vendas-dialog p{font-size:13px;line-height:1.6}
 .vendas-contract-block button{align-self:flex-start;width:fit-content;margin-top:8px;font-size:12px}
+
+/* ── Diálogo de detalhes do registro ──────────────────── */
+.vendas-detail-dialog{width:min(760px,calc(100vw - 32px))}
+.vendas-detail-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;padding-bottom:14px;border-bottom:1px solid var(--v-border);margin-bottom:18px}
+.vendas-detail-heading{min-width:0}
+.vendas-detail-heading h3{margin:8px 0 4px}
+.vendas-detail-body{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.vendas-detail-group{min-width:0;border:1px solid var(--v-border);border-radius:12px;padding:14px 16px;background:var(--v-surface-alt)}
+.vendas-detail-group h4{margin:0 0 10px;font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--v-teal-dark)}
+.vendas-detail-group dl{margin:0;display:flex;flex-direction:column;gap:9px}
+.vendas-detail-group dt{font-size:11px;font-weight:700;color:var(--v-muted);text-transform:uppercase;letter-spacing:.03em}
+.vendas-detail-group dd{margin:2px 0 0;font-size:13px;color:var(--v-text);overflow-wrap:anywhere}
+.vendas-detail-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:20px}
+.vendas-detail-actions:empty{display:none}
+body[data-theme="dark"] .vendas-detail-group{background:#1e2f37}
+body[data-theme="dark"] .vendas-detail-group h4{color:#8fd8ca}
 
 /* ── Tema escuro ──────────────────────────────────────── */
 body[data-theme="dark"] #vendasScreen{--v-surface:#17242a;--v-surface-alt:#203038;--v-border:#32434c;--v-text:#e5eef3;--v-muted:#a9bccb}
@@ -155,7 +203,6 @@ body[data-theme="dark"] .vendas-tag{background:#224738;color:#b0e8ce}
 body[data-theme="dark"] .vendas-cancelled{background:#51352f;color:#ffc4b6}
 body[data-theme="dark"] .vendas-grid-line{stroke:#2c3f4a}
 body[data-theme="dark"] .vendas-axis{fill:#8ba2b1}
-body[data-theme="dark"] .vendas-pct-track{background:#2b3d47}
 body[data-theme="dark"] .vendas-donut circle{stroke-opacity:.95}
 body[data-theme="dark"] .vendas-official-chip{background:#1e2f37}
 body[data-theme="dark"] button.vendas-bar-row:hover,body[data-theme="dark"] .vendas-legend button:hover{background:#203038}
@@ -171,7 +218,8 @@ body[data-theme="dark"] button.vendas-bar-row.is-active,body[data-theme="dark"] 
   .vendas-hero-actions .button{flex:1}
   .vendas-charts{grid-template-columns:1fr}
   .vendas-chart-wide{grid-column:span 1}
-  .vendas-breakdowns{grid-template-columns:1fr}
+  .vendas-bi{grid-template-columns:1fr}
+  .vendas-detail-body{grid-template-columns:1fr}
   .vendas-panel{padding:16px}
   .vendas-filterbar{padding:14px 16px}
   .vendas-filters label{flex:1 1 130px;min-width:120px}

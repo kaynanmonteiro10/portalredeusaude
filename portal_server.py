@@ -9905,7 +9905,7 @@ class PortalHandler(BaseHTTPRequestHandler):
                 else:
                     query = parse_qs(urlparse(self.path).query)
                     try:
-                        start, end = vendas.period({key: values[0] for key, values in query.items() if key in ("start", "end")})
+                        start, end, _mode = vendas.resolve_window({key: values[0] for key, values in query.items() if key in ("start", "end", "mode", "year")})
                     except (ValueError, TypeError) as exc:
                         self.send_json({"error": str(exc)}, 400)
                         return
@@ -13050,8 +13050,8 @@ render();fromHash();
                 if not require_admin(db, self):
                     return
             try:
-                start, end = vendas.period(read_json(self))
-                vendas.start_query(start, end)
+                start, end, mode = vendas.resolve_window(read_json(self))
+                vendas.start_query(start, end, mode)
             except (ValueError, TypeError) as exc:
                 self.send_json({"error": str(exc)}, 400)
                 return

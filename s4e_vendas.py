@@ -2,7 +2,7 @@ import hashlib
 import html
 import json
 import re
-from datetime import datetime
+from datetime import date, datetime, timedelta
 from urllib.parse import parse_qs, quote, unquote, urljoin, urlsplit
 
 import s4e_connector as s4e
@@ -77,6 +77,31 @@ def identifier(value):
 
 def source_key(values):
     return hashlib.sha256(json.dumps(values, ensure_ascii=False, separators=(',', ':')).encode()).hexdigest()
+
+
+def decimal(value):
+    text_value = str(value if value is not None else '').strip().replace('R$', '').replace('%', '').replace(' ', '')
+    if not text_value:
+        return 0.0
+    if ',' in text_value:
+        text_value = text_value.replace('.', '').replace(',', '.')
+    try:
+        return float(text_value)
+    except ValueError:
+        return 0.0
+
+
+def br_number(value, decimals=2):
+    formatted = f'{float(value or 0):,.{decimals}f}'
+    return formatted.replace(',', '\u0000').replace('.', ',').replace('\u0000', '.')
+
+
+def month_end(day):
+    if day.month == 12:
+        following = day.replace(year=day.year + 1, month=1, day=1)
+    else:
+        following = day.replace(month=day.month + 1, day=1)
+    return following - timedelta(days=1)
 
 
 def parse_summary(page):
@@ -181,18 +206,19 @@ def open_session(credentials):
     return session
 
 
-def fetch_sales(session, start, end, progress):
-    requests = 0
-    records = {}
+def request_budget(session):
+    counter = [0]
 
     def get(path):
-        nonlocal requests
-        requests += 1
-        if requests > MAX_REQUESTS:
+        counter[0] += 1
+        if counter[0] > MAX_REQUESTS:
             raise s4e.ConnectorError('O período exige muitos detalhamentos. Selecione um período menor.')
         return checked_page(*session.get(quote(path, safe='/?=&%'), timeout=60))
 
-    progress('Consultando os resultados de todas as equipes no S4E...', 0, 0)
+    return get
+
+
+def fetch_summary(session, start, end, get):
     page = get(LIST_PATH)
     inputs = s4e._parse_inputs(page)
     if 'TXT_DataInicial' not in inputs or 'BTN_Avancar' not in inputs:
@@ -203,7 +229,14 @@ def fetch_sales(session, start, end, progress):
                   Txt_DataFinAux=end.strftime('%d/%m/%Y'), CMB_EquipeVendas='-1', CMB_UF='-1', CMB_MUNICIPIO='-1',
                   TXT_TipoEmpresa='', TXT_Plano='', TXT_TipoPagamento='', TXT_Situacao='', BTN_Avancar='Buscar')
     page = checked_page(*session.post(quote(LIST_PATH, safe='/'), fields, timeout=90))
-    teams, breakdowns = parse_summary(page)
+    return parse_summary(page)
+
+
+def fetch_sales(session, start, end, progress):
+    get = request_budget(session)
+    records = {}
+    progress('Consultando os resultados de todas as equipes no S4E...', 0, 0)
+    teams, breakdowns = fetch_summary(session, start, end, get)
     tasks = []
     for team in teams:
         if team['saleLink']:
@@ -226,4 +259,62 @@ def fetch_sales(session, start, end, progress):
     for team in teams:
         team.pop('saleLink')
         team.pop('cancelledLink')
-    return {'teams': teams, 'breakdowns': breakdowns, 'rows': list(records.values())}
+    return {'teams': teams, 'breakdowns': breakdowns, 'rows': list(records.values()), 'granularity': 'day', 'monthly': []}
+
+
+def fetch_year(session, start, end, progress):
+    get = request_budget(session)
+    months = []
+    cursor = start.replace(day=1)
+    while cursor <= end:
+        months.append(cursor)
+        cursor = month_end(cursor) + timedelta(days=1)
+    team_totals = {}
+    breakdown_totals = {}
+    monthly = []
+    for index, month in enumerate(months):
+        stop = min(month_end(month), end)
+        progress(f"Consultando {month.strftime('%m/%Y')} no S4E...", index, len(months))
+        teams, breakdowns = fetch_summary(session, month, stop, get)
+        subtotal = {'sales': 0.0, 'cancelled': 0.0, 'lives': 0.0, 'contracts': 0.0, 'cancelledLives': 0.0}
+        for team in teams:
+            entry = team_totals.setdefault(team['teamId'], {'team': team['team'], 'teamId': team['teamId'], 'lives': 0.0,
+                                                            'contracts': 0.0, 'value': 0.0, 'cancelledLives': 0.0, 'cancelledValue': 0.0})
+            for field in ('lives', 'contracts', 'value', 'cancelledLives', 'cancelledValue'):
+                entry[field] += decimal(team[field])
+            subtotal['sales'] += decimal(team['value'])
+            subtotal['cancelled'] += decimal(team['cancelledValue'])
+            subtotal['lives'] += decimal(team['lives'])
+            subtotal['contracts'] += decimal(team['contracts'])
+            subtotal['cancelledLives'] += decimal(team['cancelledLives'])
+        for field, entries in breakdowns.items():
+            bucket = breakdown_totals.setdefault(field, {})
+            for item in entries:
+                acc = bucket.setdefault(item['label'], {'label': item['label'], 'lives': 0.0, 'value': 0.0})
+                acc['lives'] += decimal(item['lives'])
+                acc['value'] += decimal(item['value'])
+        subtotal['month'] = month.strftime('%Y-%m')
+        subtotal['label'] = month.strftime('%m/%Y')
+        monthly.append(subtotal)
+        progress(f"Conferido {month.strftime('%m/%Y')}.", index + 1, len(months))
+    teams_out = []
+    for entry in team_totals.values():
+        contracts = entry['contracts']
+        cancelled_lives = entry['cancelledLives']
+        teams_out.append({
+            'team': entry['team'], 'teamId': entry['teamId'],
+            'lives': br_number(entry['lives'], 0), 'contracts': br_number(entry['contracts'], 0),
+            'value': br_number(entry['value']), 'averageValue': br_number(entry['value'] / contracts if contracts else 0),
+            'cancelledLives': br_number(cancelled_lives, 0), 'cancelledValue': br_number(entry['cancelledValue']),
+            'cancelledAverageValue': br_number(entry['cancelledValue'] / cancelled_lives if cancelled_lives else 0),
+        })
+    teams_out.sort(key=lambda item: -decimal(item['value']))
+    breakdowns_out = {}
+    for field, bucket in breakdown_totals.items():
+        total = sum(item['value'] for item in bucket.values()) or 1
+        breakdowns_out[field] = [
+            {'label': item['label'], 'lives': br_number(item['lives'], 0), 'value': br_number(item['value']),
+             'percent': br_number(item['value'] / total * 100)}
+            for item in sorted(bucket.values(), key=lambda item: -item['value'])
+        ]
+    return {'teams': teams_out, 'breakdowns': breakdowns_out, 'rows': [], 'granularity': 'month', 'monthly': monthly}

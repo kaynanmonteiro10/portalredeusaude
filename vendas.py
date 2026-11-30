@@ -8,7 +8,7 @@ import s4e_connector as s4e
 import s4e_vendas as source
 
 _lock = threading.Lock()
-_job = {'running': False, 'start': '', 'end': '', 'message': '', 'done': 0, 'total': 0,
+_job = {'running': False, 'start': '', 'end': '', 'mode': 'range', 'message': '', 'done': 0, 'total': 0,
         'error': '', 'startedAt': None, 'finishedAt': None}
 _connection = None
 _credentials = None
@@ -51,6 +51,25 @@ def period(payload):
     if start > end or (end - start).days > 30 or end > date.today():
         raise ValueError('Escolha até 31 dias, sem datas futuras.')
     return start, end
+
+
+def resolve_window(payload):
+    if not isinstance(payload, dict):
+        raise ValueError('Informe o período em um objeto JSON.')
+    mode = str(payload.get('mode') or '').strip().lower()
+    raw_year = payload.get('year')
+    if mode == 'year' or (raw_year not in (None, '')):
+        source = raw_year if raw_year not in (None, '') else str(payload.get('start') or '')[:4]
+        try:
+            year = int(str(source).strip())
+        except (TypeError, ValueError):
+            raise ValueError('Escolha um ano válido.')
+        today = date.today()
+        if year < 2000 or year > today.year:
+            raise ValueError('Escolha um ano válido, sem datas futuras.')
+        return date(year, 1, 1), min(today, date(year, 12, 31)), 'year'
+    start, end = period(payload)
+    return start, end, 'range'
 
 
 def job_status():
@@ -129,29 +148,34 @@ def confirm_link(db, payload, user_id):
         VALUES(?,?,?,?,?,?)''', (key, company_id, user_id, at, snapshot_id, proof))
 
 
-def start_query(start, end):
+def start_query(start, end, mode='range'):
     if _busy():
         raise s4e.ConnectorError('Aguarde a apuração, a importação ou a consulta de retornos terminar antes de consultar as vendas.')
     with _lock:
         if _job['running']:
             raise s4e.ConnectorError('Já existe uma consulta de vendas em andamento. Aguarde a conclusão.')
-        _job.update(running=True, start=start.isoformat(), end=end.isoformat(), message='Abrindo uma sessão de consulta de vendas no S4E...',
+        message = 'Abrindo uma sessão de consulta de vendas no S4E...' if mode != 'year' else 'Montando o resumo anual, mês a mês, no S4E...'
+        _job.update(running=True, mode=mode, start=start.isoformat(), end=end.isoformat(), message=message,
                     done=0, total=0, error='', startedAt=stamp(), finishedAt=None)
     try:
-        threading.Thread(target=worker, args=(start, end), name='s4e-vendas', daemon=True).start()
+        threading.Thread(target=worker, args=(start, end, mode), name='s4e-vendas', daemon=True).start()
     except Exception:
         update(running=False, finishedAt=stamp())
         raise
 
 
-def worker(start, end):
+def worker(start, end, mode='range'):
     try:
         session = source.open_session(_credentials())
-        payload = source.fetch_sales(session, start, end, lambda message, done, total: update(message=message, done=done, total=total))
+        report = lambda message, done, total: update(message=message, done=done, total=total)
+        payload = source.fetch_year(session, start, end, report) if mode == 'year' else source.fetch_sales(session, start, end, report)
         with _connection() as db:
             store(db, start, end, payload)
             db.commit()
-        update(message=f"Consulta concluída: {len(payload['teams'])} equipes e {len(payload['rows'])} registros detalhados.", error='')
+        if mode == 'year':
+            update(message=f"Resumo anual concluído: {len(payload['teams'])} equipes e {len(payload['monthly'])} meses consolidados.", error='')
+        else:
+            update(message=f"Consulta concluída: {len(payload['teams'])} equipes e {len(payload['rows'])} registros detalhados.", error='')
     except Exception as exc:
         update(error=str(exc), message='A consulta não foi concluída. Os últimos dados completos foram preservados.')
     finally:
