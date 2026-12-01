@@ -41,6 +41,7 @@ import retornos
 import vendas
 import vidas
 import s4e_notas
+import s4e_guias
 import task_sync
 import recibos_pdf
 import cct_act
@@ -974,6 +975,7 @@ def connection():
     vendas.ensure_schema(db)
     vidas.ensure_schema(db)
     s4e_notas.ensure_schema(db)
+    s4e_guias.ensure_schema(db)
     task_sync.ensure_schema(db)
     relatorio_semanal.ensure_schema(db)
     cobranca_cols = {row[1] for row in db.execute("PRAGMA table_info(cobranca_cases)")}
@@ -10555,6 +10557,77 @@ class PortalHandler(BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(body)
             return
+        if path == "/api/guias":
+            with connection() as db:
+                if not require_admin(db, self):
+                    return
+                run = s4e_guias.latest_run(db)
+            self.send_json({"run": run, "job": s4e_guias.job_status()})
+            return
+        if path == "/api/guias/job":
+            with connection() as db:
+                if not require_admin(db, self):
+                    return
+            self.send_json(s4e_guias.job_status())
+            return
+        if path == "/api/guias/clinicas":
+            query = parse_qs(urlparse(self.path).query)
+            run_id = (query.get("run") or [""])[0].strip()
+            search = (query.get("q") or [""])[0].strip()
+            apenas_pendentes = (query.get("pendentes") or ["0"])[0].strip() == "1"
+            page = int((query.get("page") or ["1"])[0] or "1")
+            per_page = int((query.get("perPage") or ["50"])[0] or "50")
+            with connection() as db:
+                if not require_admin(db, self):
+                    return
+                if not run_id:
+                    run = s4e_guias.latest_run(db)
+                    run_id = run["id"] if run else ""
+                if not run_id:
+                    self.send_json({"items": [], "total": 0, "page": page, "perPage": per_page})
+                    return
+                payload = s4e_guias.list_clinicas(db, run_id, search, apenas_pendentes, page, per_page)
+            self.send_json(payload)
+            return
+        if path == "/api/guias/detalhe":
+            query = parse_qs(urlparse(self.path).query)
+            run_id = (query.get("run") or [""])[0].strip()
+            codigo = (query.get("codigo") or [""])[0].strip()
+            with connection() as db:
+                if not require_admin(db, self):
+                    return
+                if not run_id:
+                    run = s4e_guias.latest_run(db)
+                    run_id = run["id"] if run else ""
+                detalhe = s4e_guias.detalhe_clinica(db, run_id, codigo) if run_id else None
+            if not detalhe:
+                self.send_json({"error": "Clínica não encontrada."}, 404)
+                return
+            self.send_json(detalhe)
+            return
+        if path == "/api/guias/export":
+            query = parse_qs(urlparse(self.path).query)
+            run_id = (query.get("run") or [""])[0].strip()
+            with connection() as db:
+                if not require_admin(db, self):
+                    return
+                if not run_id:
+                    run = s4e_guias.latest_run(db)
+                    run_id = run["id"] if run else ""
+                try:
+                    body, filename = s4e_guias.export_xlsx(db, run_id)
+                except ValueError as exc:
+                    self.send_json({"error": str(exc)}, 404)
+                    return
+            self.send_response(200)
+            self.send_header("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+            self.send_header("Content-Disposition", f'attachment; filename="{filename}"')
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Access-Control-Allow-Origin", "*")
+            self.end_headers()
+            self.wfile.write(body)
+            return
         if path == "/api/recibos":
             with connection() as db:
                 user = require_recibos(db, self)
@@ -13137,6 +13210,32 @@ render();fromHash();
                 self.send_json({"error": str(exc)}, 409)
                 return
             self.send_json({"job": s4e_notas.job_status()}, 202)
+            return
+        if path == "/api/guias/consultar":
+            try:
+                payload = read_json(self)
+            except ValueError:
+                self.send_json({"error": "Envie o período em JSON."}, 400)
+                return
+            with connection() as db:
+                user = require_admin(db, self)
+                if not user:
+                    return
+            try:
+                start = date.fromisoformat(str(payload.get("start") or "").strip())
+                end = date.fromisoformat(str(payload.get("end") or "").strip())
+            except ValueError:
+                self.send_json({"error": "Informe a data inicial e final no formato AAAA-MM-DD."}, 400)
+                return
+            if start > end:
+                self.send_json({"error": "A data inicial não pode ser maior que a final."}, 400)
+                return
+            try:
+                s4e_guias.start_run(start, end, user["display_name"] or user["username"])
+            except s4e.ConnectorError as exc:
+                self.send_json({"error": str(exc)}, 409)
+                return
+            self.send_json({"job": s4e_guias.job_status()}, 202)
             return
         if path == "/api/vidas/importacoes/remover":
             try:
