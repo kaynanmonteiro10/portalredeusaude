@@ -351,6 +351,8 @@ function openScreen(screenId) {
   if (screenId === 'learningScreen' && typeof renderLearning === 'function') renderLearning();
   if (screenId === 'weeklyScreen') window.enterWeeklyScreen?.();
   else window.leaveWeeklyScreen?.();
+  if (screenId === 'guiasScreen') window.enterGuiasScreen?.();
+  else window.leaveGuiasScreen?.();
   if (screenId === 'adminScreen') {
     if (Access.user?.role === 'admin') renderAdmin();
     else screenId = 'tasksScreen';

@@ -20,6 +20,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css?v=20261116f">
 <link rel="stylesheet" href="styles-weekly.css?v=20261116a">
+<link rel="stylesheet" href="guias.css?v=20261202a">
 <link rel="stylesheet" href="demandas-preview.css?v=20261118a">
 <link rel="stylesheet" href="demandas-relogio.css?v=20261117e">
 <link rel="stylesheet" href="feed.css?v=20261116c">
@@ -387,6 +388,7 @@
           <span class="nav-label" id="navReportsTitle">Indicadores</span>
           <button class="nav-button hidden" data-screen="reportsScreen" data-optional="true" title="Relatórios"><span class="nav-icon" aria-hidden="true">▤</span><span class="nav-text">Relatórios</span></button>
           <button class="nav-button hidden" data-screen="weeklyScreen" title="Relatório Semanal"><span class="nav-icon" aria-hidden="true">▦</span><span class="nav-text">Relatório Semanal</span></button>
+          <button class="nav-button hidden" data-screen="guiasScreen" title="Guias sem Pagamento"><span class="nav-icon" aria-hidden="true">₲</span><span class="nav-text">Guias sem Pagamento</span></button>
         </div>
         <div class="nav-group hidden" role="group" aria-labelledby="navCustomTitle">
           <span class="nav-label" id="navCustomTitle">Outros setores</span>
@@ -939,6 +941,47 @@
       <section class="stats weekly-stats" aria-label="Totais da semana"><article class="stat-card highlight"><span>Empresas</span><strong id="weeklyCompanyCount">0</strong><small>cadastradas na semana</small></article><article class="stat-card"><span>Estabelecimentos</span><strong id="weeklyEstablishmentCount">0</strong><small>cadastrados na semana</small></article><article class="stat-card"><span>Total de cadastros</span><strong id="weeklyTotalCount">0</strong><small>no período selecionado</small></article></section>
       <section class="mail-merge-panel weekly-add weekly-source"><div><strong>Cadastros lidos do S4E</strong><p id="weeklyMonitor" class="panel-help" role="status" aria-live="polite">Aguardando a primeira consulta.</p><progress id="weeklyProgress" class="hidden" max="2" aria-label="Progresso da consulta ao S4E"></progress></div><div class="weekly-actions"><button class="button button-secondary" id="weeklyRefresh" type="button">Atualizar do S4E</button></div></section>
       <section class="history-panel"><div class="report-heading"><div><p class="eyebrow">CONSOLIDADO DA SEMANA</p><h2>Cadastros por dia</h2></div><div class="weekly-actions"><span class="report-date" id="weeklySummary"></span><button class="button button-primary" id="copyWeeklyReport">Copiar mensagem para envio</button><button class="button button-secondary" id="exportWeeklyXlsx">Baixar Excel</button></div></div><p id="weeklyError" class="weekly-error hidden" role="alert"></p><div class="history-table-wrap"><table class="history-table weekly-table"><thead><tr><th>Dia</th><th>Tipo</th><th>Cadastro</th><th>Detalhes</th></tr></thead><tbody id="weeklyBody"></tbody></table></div><p class="empty-state hidden" id="weeklyEmpty">Nenhum cadastro encontrado nesta semana no S4E. Use Atualizar do S4E para consultar novamente.</p></section>
+    </div>
+
+    <div id="guiasScreen" class="screen hidden">
+      <section class="weekly-hero guias-hero">
+        <div>
+          <p class="eyebrow">GUIAS BAIXADAS SEM SOLICITAÇÃO DE PAGAMENTO · S4E</p>
+          <h2>Estabelecimentos com guias em aberto</h2>
+          <p class="panel-help">O portal lê no S4E as clínicas com procedimentos realizados que ainda não entraram em nenhuma solicitação de pagamento. Abra uma clínica para ver as pessoas, os procedimentos, o contato e o credenciamento.</p>
+        </div>
+        <div class="guias-filters">
+          <label class="guias-field"><span>De</span><input type="date" id="guiasStart"></label>
+          <label class="guias-field"><span>Até</span><input type="date" id="guiasEnd"></label>
+          <button class="button button-secondary" id="guiasApply" type="button">Consultar período</button>
+        </div>
+      </section>
+      <section class="stats weekly-stats guias-stats" aria-label="Totais das guias em aberto">
+        <article class="stat-card highlight"><span>Estabelecimentos</span><strong id="guiasClinicCount">0</strong><small>com guias em aberto</small></article>
+        <article class="stat-card"><span>Pessoas</span><strong id="guiasDentistCount">0</strong><small>com procedimentos em aberto</small></article>
+        <article class="stat-card"><span>Procedimentos</span><strong id="guiasProcCount">0</strong><small>aguardando solicitação</small></article>
+        <article class="stat-card"><span>Valor em aberto</span><strong id="guiasValue">R$ 0,00</strong><small>sem solicitação de pagamento</small></article>
+      </section>
+      <section class="mail-merge-panel weekly-source guias-source">
+        <div>
+          <strong>Leitura do S4E</strong>
+          <p id="guiasMonitor" class="panel-help" role="status" aria-live="polite">Aguardando a primeira consulta.</p>
+          <progress id="guiasProgress" class="hidden" max="2" aria-label="Progresso da consulta ao S4E"></progress>
+        </div>
+        <div class="weekly-actions">
+          <button class="button button-secondary" id="guiasRefresh" type="button">Atualizar do S4E</button>
+          <button class="button button-primary" id="guiasExport" type="button">Baixar Excel</button>
+        </div>
+      </section>
+      <p id="guiasError" class="weekly-error hidden" role="alert"></p>
+      <section class="history-panel guias-panel">
+        <div class="report-heading">
+          <div><p class="eyebrow">ESTABELECIMENTOS</p><h2>Clínicas com guias em aberto</h2></div>
+          <span class="report-date" id="guiasSummary"></span>
+        </div>
+        <div class="guias-list" id="guiasList"></div>
+        <p class="empty-state hidden" id="guiasEmpty">Nenhuma guia em aberto no período. Use Atualizar do S4E para consultar novamente.</p>
+      </section>
     </div>
 
     <div id="sindicatosScreen" class="screen hidden">
@@ -4469,6 +4512,7 @@
 <script defer src="notas.js?v=20261113n1"></script>
 <script defer src="recibos.js?v=20261113r3"></script>
 <script defer src="adesoes-conferencia.js?v=20261118p"></script>
+<script defer src="guias.js?v=20261202a"></script>
 <script defer src="home.js?v=20261118p"></script>
 <script defer src="demandas-preview.js?v=20261117e"></script>
 <script type="module" src="feed-react/feed-react.js?v=20261104d"></script>

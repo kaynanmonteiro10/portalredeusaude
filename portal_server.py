@@ -46,6 +46,7 @@ import recibos_pdf
 import cct_act
 import relatorio_semanal
 import ponto
+import guias
 
 mimetypes.add_type("application/x-chrome-extension", ".crx")
 
@@ -137,6 +138,7 @@ BUILTIN_SCREENS = (
     ("mergeScreen",      "Mala Direta",      DEFAULT_SECTOR_NAME,      "Montar competências e histórico de cobranças."),
     ("boardScreen",      "Quadro de Planilhas", DEFAULT_SECTOR_NAME,   "Processamento de planilhas do sistema Python."),
     ("weeklyScreen",     "Relatório Semanal",   DEFAULT_SECTOR_NAME,   "Cadastros da semana para envio à gerência."),
+    ("guiasScreen",      "Guias sem Pagamento", DEFAULT_SECTOR_NAME,   "Estabelecimentos com guias baixadas e sem solicitação de pagamento no S4E."),
     ("sindicatosScreen", "Sindicatos",           DEFAULT_SECTOR_NAME,   "Consulta de CCT e ACT da Rede Saúde."),
     ("cctActScreen",     "CCTs & ACTs",          DEFAULT_SECTOR_NAME,   "CCTs e ACTs assinadas, centros de custo, grupos, vendas e movimentação de vidas do S4E."),
     ("contractsScreen",  "Contratos",            DEFAULT_SECTOR_NAME,   "Empresas e vidas importadas por planilha, com histórico de importações."),
@@ -976,6 +978,7 @@ def connection():
     s4e_notas.ensure_schema(db)
     task_sync.ensure_schema(db)
     relatorio_semanal.ensure_schema(db)
+    guias.ensure_schema(db)
     cobranca_cols = {row[1] for row in db.execute("PRAGMA table_info(cobranca_cases)")}
     if "nao_cobrar" not in cobranca_cols:
         db.execute("ALTER TABLE cobranca_cases ADD COLUMN nao_cobrar INTEGER NOT NULL DEFAULT 0")
@@ -3066,6 +3069,25 @@ def require_weekly(db, handler):
         return None
     if not weekly_allowed(db, user):
         handler.send_json({"error": "Você não tem acesso ao Relatório Semanal."}, 403)
+        return None
+    return user
+
+
+def guias_allowed(db, user):
+    if is_manager(user):
+        return True
+    return bool(db.execute(
+        "SELECT 1 FROM user_screens WHERE user_id = ? AND screen_id = 'guiasScreen'",
+        (user["id"],),
+    ).fetchone())
+
+
+def require_guias(db, handler):
+    user = require_user(db, handler)
+    if not user:
+        return None
+    if not guias_allowed(db, user):
+        handler.send_json({"error": "Você não tem acesso à tela de Guias sem Pagamento."}, 403)
         return None
     return user
 
@@ -9990,6 +10012,20 @@ class PortalHandler(BaseHTTPRequestHandler):
                 result = relatorio_semanal.overview(db, start, end)
             self.send_json(result)
             return
+        if path == "/api/guias":
+            with connection() as db:
+                if not require_guias(db, self):
+                    return
+                query = parse_qs(urlparse(self.path).query)
+                params = {key: values[0] for key, values in query.items() if key in ("start", "end")}
+                try:
+                    start, end = guias.period(params)
+                except (ValueError, TypeError) as exc:
+                    self.send_json({"error": str(exc)}, 400)
+                    return
+                result = guias.overview(db, start, end)
+            self.send_json(result)
+            return
         if path in ("/api/retornos", "/api/retornos/detalhes"):
             with connection() as db:
                 if not require_retornos(db, self):
@@ -13095,6 +13131,26 @@ render();fromHash();
                 return
             self.send_json({"job": relatorio_semanal.job_status()}, 202)
             return
+        if path == "/api/guias/atualizar":
+            try:
+                payload = read_json(self)
+            except ValueError:
+                self.send_json({"error": "Envie o período em JSON."}, 400)
+                return
+            with connection() as db:
+                if not require_guias(db, self):
+                    return
+            try:
+                start, end = guias.period(payload)
+                guias.start_sync(start, end, bool(payload.get("force")))
+            except (ValueError, TypeError) as exc:
+                self.send_json({"error": str(exc)}, 400)
+                return
+            except s4e.ConnectorError as exc:
+                self.send_json({"error": str(exc)}, 409)
+                return
+            self.send_json({"job": guias.job_status()}, 202)
+            return
         if path == "/api/vidas/pessoas/sincronizar":
             try:
                 payload = read_json(self)
@@ -15619,13 +15675,14 @@ def recurring_worker():
 retornos.configure(
     connection,
     s4e_saved_credentials,
-    lambda: apuracao_job_status().get("running") or s4e.job_status().get("running") or vendas.job_status().get("running") or vidas.job_status().get("running") or s4e_notas.job_status().get("running") or relatorio_semanal.job_status().get("running"),
+    lambda: apuracao_job_status().get("running") or s4e.job_status().get("running") or vendas.job_status().get("running") or vidas.job_status().get("running") or s4e_notas.job_status().get("running") or relatorio_semanal.job_status().get("running") or guias.job_status().get("running"),
     _automation_host_allowed,
 )
-vendas.configure(connection, s4e_saved_credentials, lambda: apuracao_job_status().get("running") or s4e.job_status().get("running") or retornos._state.get("running") or vidas.job_status().get("running") or s4e_notas.job_status().get("running") or relatorio_semanal.job_status().get("running"))
-vidas.configure(connection, s4e_saved_credentials, lambda: apuracao_job_status().get("running") or s4e.job_status().get("running") or retornos._state.get("running") or vendas.job_status().get("running") or s4e_notas.job_status().get("running") or relatorio_semanal.job_status().get("running"))
-s4e_notas.configure(connection, s4e_saved_credentials, lambda: apuracao_job_status().get("running") or s4e.job_status().get("running") or retornos._state.get("running") or vendas.job_status().get("running") or vidas.job_status().get("running") or relatorio_semanal.job_status().get("running"))
-relatorio_semanal.configure(connection, s4e_saved_credentials, lambda: apuracao_job_status().get("running") or s4e.job_status().get("running") or retornos._state.get("running") or vendas.job_status().get("running") or vidas.job_status().get("running") or s4e_notas.job_status().get("running"))
+vendas.configure(connection, s4e_saved_credentials, lambda: apuracao_job_status().get("running") or s4e.job_status().get("running") or retornos._state.get("running") or vidas.job_status().get("running") or s4e_notas.job_status().get("running") or relatorio_semanal.job_status().get("running") or guias.job_status().get("running"))
+vidas.configure(connection, s4e_saved_credentials, lambda: apuracao_job_status().get("running") or s4e.job_status().get("running") or retornos._state.get("running") or vendas.job_status().get("running") or s4e_notas.job_status().get("running") or relatorio_semanal.job_status().get("running") or guias.job_status().get("running"))
+s4e_notas.configure(connection, s4e_saved_credentials, lambda: apuracao_job_status().get("running") or s4e.job_status().get("running") or retornos._state.get("running") or vendas.job_status().get("running") or vidas.job_status().get("running") or relatorio_semanal.job_status().get("running") or guias.job_status().get("running"))
+relatorio_semanal.configure(connection, s4e_saved_credentials, lambda: apuracao_job_status().get("running") or s4e.job_status().get("running") or retornos._state.get("running") or vendas.job_status().get("running") or vidas.job_status().get("running") or s4e_notas.job_status().get("running") or guias.job_status().get("running"))
+guias.configure(connection, s4e_saved_credentials, lambda: apuracao_job_status().get("running") or s4e.job_status().get("running") or retornos._state.get("running") or vendas.job_status().get("running") or vidas.job_status().get("running") or s4e_notas.job_status().get("running") or relatorio_semanal.job_status().get("running"))
 
 
 if __name__ == "__main__":

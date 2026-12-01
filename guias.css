@@ -1,0 +1,59 @@
+/* Guias baixadas sem solicitação de pagamento */
+.guias-hero{align-items:center;flex-wrap:wrap}
+.guias-filters{display:flex;align-items:flex-end;gap:10px;flex-wrap:wrap}
+.guias-field{display:flex;flex-direction:column;gap:5px;font:600 11px 'Space Grotesk',sans-serif;letter-spacing:.04em;text-transform:uppercase;color:#a9e1d9;margin:0}
+.guias-field input{border:1px solid #ffffff33;background:#ffffff1a;color:#fff;border-radius:9px;padding:9px 11px;font:600 13px 'DM Sans',sans-serif}
+.guias-field input::-webkit-calendar-picker-indicator{filter:invert(1)}
+.guias-filters .button{padding:10px 14px;font-size:12px}
+.guias-stats{grid-template-columns:repeat(4,1fr)}
+.guias-source{margin-top:0}
+.guias-panel{padding:22px 24px}
+.guias-list{display:flex;flex-direction:column;gap:12px;margin-top:6px}
+.guias-card{border:1px solid var(--line);border-radius:14px;overflow:hidden;background:#fff;box-shadow:var(--shadow)}
+.guias-card.is-open{border-color:#bce4de}
+.guias-head{display:grid;grid-template-columns:1fr auto;gap:14px;align-items:center;padding:16px 18px;cursor:pointer}
+.guias-head:hover{background:#f3f8f7}
+.guias-name{font:600 15px 'Space Grotesk',sans-serif;color:var(--ink);margin:0;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.guias-name small{font:400 11px 'DM Sans',sans-serif;color:var(--muted)}
+.guias-badges{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.guias-badge{font:700 10px 'DM Sans',sans-serif;letter-spacing:.05em;text-transform:uppercase;border-radius:999px;padding:3px 9px}
+.guias-badge.is-ok{background:#e2f4ee;color:#2f6b62}
+.guias-badge.is-off{background:#fbe6e6;color:#a83434}
+.guias-badge.is-muted{background:#eef2f3;color:var(--muted)}
+.guias-badge.is-info{background:#eaf1fa;color:#376395}
+.guias-totals{display:flex;align-items:center;gap:18px;text-align:right}
+.guias-totals b{display:block;font:700 19px 'Space Grotesk',sans-serif;color:var(--teal-dark)}
+.guias-totals span{display:block;font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+.guias-caret{width:22px;height:22px;border-radius:50%;background:#eef2f3;color:var(--ink);display:flex;align-items:center;justify-content:center;font-size:12px;transition:transform .2s}
+.guias-card.is-open .guias-caret{transform:rotate(180deg)}
+.guias-body{border-top:1px solid var(--line);padding:18px;display:none;background:#fbfdfd}
+.guias-card.is-open .guias-body{display:block}
+.guias-section{margin-bottom:18px}
+.guias-section:last-child{margin-bottom:0}
+.guias-section h4{font:600 12px 'Space Grotesk',sans-serif;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:0 0 10px}
+.guias-contact{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}
+.guias-contact div{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:#fff}
+.guias-contact dt{font:700 10px 'DM Sans',sans-serif;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin:0 0 4px}
+.guias-contact dd{margin:0;font-size:13px;color:var(--ink);overflow-wrap:anywhere}
+.guias-people{display:flex;flex-direction:column;gap:6px}
+.guias-person{display:flex;align-items:center;justify-content:space-between;gap:12px;border:1px solid var(--line);border-radius:10px;padding:9px 12px;background:#fff;font-size:13px}
+.guias-person span{color:var(--muted);font-size:12px}
+.guias-table-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:#fff}
+table.guias-table{min-width:640px}
+.guias-table th{background:#f1f6f5}
+.guias-money{white-space:nowrap;text-align:right;font-weight:600}
+.guias-empty-note{color:var(--muted);font-size:13px;margin:0}
+body[data-theme="dark"] .guias-card,body[data-theme="dark"] .guias-contact div,body[data-theme="dark"] .guias-person,body[data-theme="dark"] .guias-table-wrap{background:#1a3034;border-color:#385256;color:#edf5f4}
+body[data-theme="dark"] .guias-body{background:#152a2e}
+body[data-theme="dark"] .guias-head:hover{background:#203b40}
+body[data-theme="dark"] .guias-name,body[data-theme="dark"] .guias-contact dd,body[data-theme="dark"] .guias-totals b{color:#edf5f4}
+body[data-theme="dark"] .guias-totals b{color:#7fe0d0}
+body[data-theme="dark"] .guias-caret{background:#203b40;color:#edf5f4}
+body[data-theme="dark"] .guias-table th{background:#203b40}
+@media(max-width:760px){
+  .guias-hero{display:block}
+  .guias-filters{margin-top:18px}
+  .guias-stats{grid-template-columns:1fr 1fr}
+  .guias-head{grid-template-columns:1fr}
+  .guias-totals{justify-content:flex-start;text-align:left}
+}
